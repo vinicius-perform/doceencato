@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" fill="none">
+  <rect width="192" height="192" rx="42" fill="#FAF6F2" />
+  <circle cx="96" cy="96" r="76" fill="#A66D85" />
+  <circle cx="96" cy="96" r="70" stroke="#FAF6F2" stroke-width="2" stroke-dasharray="4 4" opacity="0.6" />
+  <!-- Cake tiers -->
+  <path d="M56 122 C56 116, 136 116, 136 122 L132 144 C132 147, 60 147, 60 144 Z" fill="#FAF6F2" />
+  <path d="M65 98 C65 92, 127 92, 127 98 L125 117 C125 119, 67 119, 67 117 Z" fill="#F0E7DD" />
+  <path d="M75 74 C75 69, 117 69, 117 74 L115 93 C115 95, 77 95, 77 93 Z" fill="#FAF6F2" />
+  <!-- Bow -->
+  <circle cx="96" cy="58" r="6" fill="#FAF6F2" />
+  <path d="M91 58 C84 51, 80 62, 91 62 Z" fill="#FAF6F2" />
+  <path d="M101 58 C108 51, 112 62, 101 62 Z" fill="#FAF6F2" />
+  <!-- Pearls -->
+  <circle cx="86" cy="107" r="3" fill="#A66D85" />
+  <circle cx="96" cy="107" r="3" fill="#A66D85" />
+  <circle cx="106" cy="107" r="3" fill="#A66D85" />
+  <circle cx="91" cy="83" r="2.5" fill="#92536E" />
+  <circle cx="101" cy="83" r="2.5" fill="#92536E" />
+</svg>
