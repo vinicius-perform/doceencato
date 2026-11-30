@@ -200,7 +200,7 @@ export interface PaperworkChecklistItem {
 
 export interface PaperworkDemand {
   id: string;
-  order_id: string;
+  order_id?: string;
   cake_id?: string;
   order_item_id?: string;
   title: string;
@@ -219,6 +219,8 @@ export interface PaperworkDemand {
   priority: PriorityLevel;
   status: PaperworkStatus;
   assigned_to?: string;
+  standalone_client?: string;
+  standalone_theme?: string;
   dispatched_at?: string;
   dispatched_by?: string;
   received_at?: string;
@@ -329,6 +331,21 @@ export interface Expense {
   amount: number;
   expense_date: string;
   created_at?: string;
+}
+
+export interface MaterialExpense {
+  id: string;
+  sector: 'confeitaria' | 'papelaria';
+  material_name: string;
+  quantity: number;
+  unit: string;
+  unit_price: number;
+  total_amount: number;
+  expense_date: string;
+  notes?: string;
+  created_by?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface ActivityLog {

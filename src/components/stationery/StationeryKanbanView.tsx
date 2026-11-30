@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Palette,
   Plus,
@@ -7,8 +7,6 @@ import {
   Calendar,
   CheckCircle2,
   Send,
-  Download,
-  Upload,
   AlertCircle,
   Eye,
   CheckSquare,
@@ -23,100 +21,397 @@ import {
   ExternalLink,
   X,
   Square,
-  Check
+  Check,
+  Search,
+  Trash2,
+  Edit2,
+  Layers,
+  FileText,
+  AlertTriangle
 } from 'lucide-react';
-import { PaperworkDemand, PaperworkStatus, UserProfile } from '../../types';
+import { PaperworkDemand, PaperworkStatus, PaperworkChecklistItem, UserProfile, Order } from '../../types';
 import { stationeryService } from '../../services/stationeryService';
+import { orderService } from '../../services/orderService';
 
 interface StationeryKanbanViewProps {
   onOpenOrder: (orderId: string) => void;
   currentUser: UserProfile | null;
 }
 
-export const KANBAN_COLUMNS: { id: PaperworkStatus; title: string; color: string }[] = [
-  { id: 'aguardando_arte', title: 'Aguardando Arte', color: 'border-t-amber-400' },
-  { id: 'criando_arte', title: 'Criando Arte', color: 'border-t-blue-400' },
-  { id: 'aguardando_aprovacao', title: 'Aguardando Aprovação', color: 'border-t-indigo-400' },
-  { id: 'arte_aprovada', title: 'Arte Aprovada', color: 'border-t-emerald-400' },
-  { id: 'impressao', title: 'Impressão', color: 'border-t-purple-400' },
-  { id: 'corte', title: 'Corte', color: 'border-t-rose-400' },
-  { id: 'montagem', title: 'Montagem', color: 'border-t-pink-400' },
-  { id: 'conferencia', title: 'Conferência', color: 'border-t-teal-400' },
-  { id: 'kit_separado', title: 'Kit Separado', color: 'border-t-cyan-400' },
-  { id: 'pronto_envio', title: 'Pronto p/ Envio', color: 'border-t-lime-500' },
-  { id: 'enviado', title: 'Enviado', color: 'border-t-green-500' },
-  { id: 'recebido_confeitaria', title: 'Recebido Confeitaria', color: 'border-t-emerald-600' },
-];
+export const PAPERWORK_STATUS_CONFIG: Record<
+  PaperworkStatus,
+  { label: string; bg: string; text: string; border: string }
+> = {
+  aguardando_arte: { label: 'Aguardando Arte', bg: 'bg-amber-50', text: 'text-amber-800', border: 'border-amber-200' },
+  criando_arte: { label: 'Criando Arte', bg: 'bg-blue-50', text: 'text-blue-800', border: 'border-blue-200' },
+  aguardando_aprovacao: { label: 'Aguardando Aprovação', bg: 'bg-indigo-50', text: 'text-indigo-800', border: 'border-indigo-200' },
+  arte_aprovada: { label: 'Arte Aprovada', bg: 'bg-emerald-50', text: 'text-emerald-800', border: 'border-emerald-200' },
+  impressao: { label: 'Impressão', bg: 'bg-purple-50', text: 'text-purple-800', border: 'border-purple-200' },
+  corte: { label: 'Corte e Vinco', bg: 'bg-rose-50', text: 'text-rose-800', border: 'border-rose-200' },
+  montagem: { label: 'Montagem 3D', bg: 'bg-pink-50', text: 'text-pink-800', border: 'border-pink-200' },
+  conferencia: { label: 'Conferência', bg: 'bg-teal-50', text: 'text-teal-800', border: 'border-teal-200' },
+  kit_separado: { label: 'Kit Separado', bg: 'bg-cyan-50', text: 'text-cyan-800', border: 'border-cyan-200' },
+  pronto_envio: { label: 'Pronto p/ Envio', bg: 'bg-lime-50', text: 'text-lime-800', border: 'border-lime-200' },
+  enviado: { label: 'Enviado', bg: 'bg-green-50', text: 'text-green-800', border: 'border-green-200' },
+  recebido_confeitaria: { label: 'Entregue à Confeitaria', bg: 'bg-emerald-100', text: 'text-emerald-900', border: 'border-emerald-300' },
+};
 
 export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
   onOpenOrder,
   currentUser,
 }) => {
   const [demands, setDemands] = useState<PaperworkDemand[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
-  const [draggedDemandId, setDraggedDemandId] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [periodFilter, setPeriodFilter] = useState<'todos' | 'hoje' | 'semana' | 'pendentes' | 'concluidas'>('todos');
+  const [responsibleFilter, setResponsibleFilter] = useState<'todos' | 'Lívia' | 'Nathalia' | 'outros'>('todos');
+  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
+
+  // Demand Modal State (Create or Edit)
+  const [demandModalOpen, setDemandModalOpen] = useState(false);
+  const [editingDemandId, setEditingDemandId] = useState<string | null>(null);
+  const [formIsStandalone, setFormIsStandalone] = useState(true);
+  const [formOrderId, setFormOrderId] = useState('');
+  const [formClient, setFormClient] = useState('');
+  const [formTheme, setFormTheme] = useState('');
+  const [formDeliveryDate, setFormDeliveryDate] = useState(new Date().toISOString().split('T')[0]);
+  const [formDeliveryTime, setFormDeliveryTime] = useState('12:00');
+  const [formTitle, setFormTitle] = useState('');
+  const [formElementType, setFormElementType] = useState<'topo_bolo' | 'aplique' | 'adesivo' | 'caixinha' | 'manual'>('topo_bolo');
+  const [formQty, setFormQty] = useState(1);
+  const [formPaper, setFormPaper] = useState('Color Plus 180g + Lamicote');
+  const [formPriority, setFormPriority] = useState<'baixa' | 'normal' | 'alta' | 'urgente'>('normal');
+  const [formNotes, setFormNotes] = useState('');
+  const [formModelPhoto, setFormModelPhoto] = useState('');
+  const [formResponsible, setFormResponsible] = useState('Lívia');
+  const [formTasks, setFormTasks] = useState<{ id: string; title: string; done: boolean }[]>([]);
+  const [newTaskInput, setNewTaskInput] = useState('');
+  const [savingDemand, setSavingDemand] = useState(false);
+
+  // Inline Task Editing State per Demand
+  const [inlineNewTask, setInlineNewTask] = useState<{ [demandId: string]: string }>({});
+  const [editingTask, setEditingTask] = useState<{ demandId: string; taskId: string; title: string } | null>(null);
+
+  // Partial quantities modal
   const [selectedDemandForQuantity, setSelectedDemandForQuantity] = useState<PaperworkDemand | null>(null);
   const [producedInput, setProducedInput] = useState<number>(0);
   const [separatedInput, setSeparatedInput] = useState<number>(0);
-  const [selectedResponsibleFilter, setSelectedResponsibleFilter] = useState<'todos' | 'Lívia' | 'outros'>('todos');
-  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
 
-  // Manual Demand Modal State
-  const [manualModalOpen, setManualModalOpen] = useState(false);
-  const [manualTitle, setManualTitle] = useState('');
-  const [manualQty, setManualQty] = useState(1);
-  const [manualPaper, setManualPaper] = useState('Offset 180g');
-  const [manualNotes, setManualNotes] = useState('');
-  const [manualResponsible, setManualResponsible] = useState('Lívia');
-
-  const loadDemands = async () => {
+  const loadData = async () => {
     setLoading(true);
-    const res = await stationeryService.getDemands();
-    setDemands(res.data);
-    setLoading(false);
+    try {
+      const [demandsRes, ordersRes] = await Promise.all([
+        stationeryService.getDemands(),
+        orderService.getOrders({ includeArchived: false }),
+      ]);
+      setDemands(demandsRes.data || []);
+      setOrders(ordersRes.data || []);
+    } catch (err) {
+      console.error('Erro ao carregar dados da papelaria:', err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
-    loadDemands();
+    loadData();
   }, []);
 
-  // HTML5 Drag and Drop Handlers
-  const handleDragStart = (e: React.DragEvent, id: string) => {
-    e.dataTransfer.setData('text/plain', id);
-    setDraggedDemandId(id);
-  };
+  // Filter and sort demands
+  const filteredDemands = useMemo(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const nextWeekDate = new Date();
+    nextWeekDate.setDate(nextWeekDate.getDate() + 7);
+    const nextWeekStr = nextWeekDate.toISOString().split('T')[0];
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-  };
+    return demands.filter((demand) => {
+      // 1. Search term filter
+      if (searchTerm.trim()) {
+        const term = searchTerm.toLowerCase();
+        const client = (demand.order?.customer_name || demand.standalone_client || '').toLowerCase();
+        const birthdayPerson = (demand.order?.birthday_person || '').toLowerCase();
+        const theme = (demand.order?.theme || demand.standalone_theme || '').toLowerCase();
+        const title = (demand.title || '').toLowerCase();
+        const orderNum = (demand.order?.order_number || '').toLowerCase();
+        const notes = (demand.notes || '').toLowerCase();
 
-  const handleDrop = async (e: React.DragEvent, targetStatus: PaperworkStatus) => {
-    e.preventDefault();
-    const demandId = e.dataTransfer.getData('text/plain') || draggedDemandId;
-    if (!demandId) return;
+        const match =
+          client.includes(term) ||
+          birthdayPerson.includes(term) ||
+          theme.includes(term) ||
+          title.includes(term) ||
+          orderNum.includes(term) ||
+          notes.includes(term);
 
-    // Optimistic update
-    setDemands((prev) =>
-      prev.map((d) => (d.id === demandId ? { ...d, status: targetStatus } : d))
-    );
+        if (!match) return false;
+      }
 
-    const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
-    await stationeryService.updateStatus(demandId, targetStatus, userProfile);
-    setDraggedDemandId(null);
-    loadDemands();
-  };
+      // 2. Responsible filter
+      if (responsibleFilter !== 'todos') {
+        const assigned = (demand.assigned_to || 'Lívia').toLowerCase();
+        if (responsibleFilter === 'Lívia' && !assigned.includes('lívia') && !assigned.includes('livia')) {
+          return false;
+        }
+        if (responsibleFilter === 'Nathalia' && !assigned.includes('nathalia')) {
+          return false;
+        }
+        if (
+          responsibleFilter === 'outros' &&
+          (assigned.includes('lívia') || assigned.includes('livia') || assigned.includes('nathalia'))
+        ) {
+          return false;
+        }
+      }
 
-  // Mobile Select Status Handler
+      // 3. Period / Status filter
+      const eventDate = demand.order?.event_date || (demand as any).delivery_date || todayStr;
+      const isConcluded = ['pronto_envio', 'enviado', 'recebido_confeitaria'].includes(demand.status);
+
+      if (periodFilter === 'hoje') {
+        return eventDate === todayStr;
+      }
+      if (periodFilter === 'semana') {
+        return eventDate >= todayStr && eventDate <= nextWeekStr;
+      }
+      if (periodFilter === 'pendentes') {
+        return !isConcluded;
+      }
+      if (periodFilter === 'concluidas') {
+        return isConcluded;
+      }
+
+      return true;
+    });
+  }, [demands, searchTerm, periodFilter, responsibleFilter]);
+
+  // Status Change Handler
   const handleStatusChange = async (demandId: string, newStatus: PaperworkStatus) => {
     setDemands((prev) =>
       prev.map((d) => (d.id === demandId ? { ...d, status: newStatus } : d))
     );
     const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
     await stationeryService.updateStatus(demandId, newStatus, userProfile);
-    loadDemands();
   };
 
-  // Save Partial Quantity Progress
+  // Toggle individual task in checklist
+  const handleToggleTask = async (demandId: string, taskId: string) => {
+    const demand = demands.find((d) => d.id === demandId);
+    if (!demand || !demand.checklist) return;
+
+    const updatedChecklist = demand.checklist.map((t) =>
+      t.id === taskId ? { ...t, done: !t.done } : t
+    );
+
+    setDemands((prev) =>
+      prev.map((d) => (d.id === demandId ? { ...d, checklist: updatedChecklist } : d))
+    );
+
+    const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
+    await stationeryService.updateChecklist(demandId, updatedChecklist, userProfile);
+  };
+
+  // Add inline manual task to demand
+  const handleAddInlineTask = async (demandId: string) => {
+    const text = (inlineNewTask[demandId] || '').trim();
+    if (!text) return;
+
+    const demand = demands.find((d) => d.id === demandId);
+    if (!demand) return;
+
+    const newTask: PaperworkChecklistItem = {
+      id: `task-${Date.now()}-${Math.random().toString(36).substring(7)}`,
+      title: text,
+      done: false,
+    };
+
+    const updatedChecklist = [...(demand.checklist || []), newTask];
+
+    setDemands((prev) =>
+      prev.map((d) => (d.id === demandId ? { ...d, checklist: updatedChecklist } : d))
+    );
+
+    setInlineNewTask((prev) => ({ ...prev, [demandId]: '' }));
+
+    const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
+    await stationeryService.updateChecklist(demandId, updatedChecklist, userProfile);
+  };
+
+  // Delete manual task from demand
+  const handleDeleteTask = async (demandId: string, taskId: string) => {
+    const demand = demands.find((d) => d.id === demandId);
+    if (!demand || !demand.checklist) return;
+
+    const updatedChecklist = demand.checklist.filter((t) => t.id !== taskId);
+
+    setDemands((prev) =>
+      prev.map((d) => (d.id === demandId ? { ...d, checklist: updatedChecklist } : d))
+    );
+
+    const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
+    await stationeryService.updateChecklist(demandId, updatedChecklist, userProfile);
+  };
+
+  // Save edited task title
+  const handleSaveEditedTask = async () => {
+    if (!editingTask || !editingTask.title.trim()) {
+      setEditingTask(null);
+      return;
+    }
+
+    const { demandId, taskId, title } = editingTask;
+    const demand = demands.find((d) => d.id === demandId);
+    if (!demand || !demand.checklist) return;
+
+    const updatedChecklist = demand.checklist.map((t) =>
+      t.id === taskId ? { ...t, title: title.trim() } : t
+    );
+
+    setDemands((prev) =>
+      prev.map((d) => (d.id === demandId ? { ...d, checklist: updatedChecklist } : d))
+    );
+
+    setEditingTask(null);
+
+    const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
+    await stationeryService.updateChecklist(demandId, updatedChecklist, userProfile);
+  };
+
+  // Open modal to create a new demand
+  const handleOpenCreateModal = () => {
+    setEditingDemandId(null);
+    setFormIsStandalone(true);
+    setFormOrderId(orders[0]?.id || '');
+    setFormClient('');
+    setFormTheme('');
+    setFormDeliveryDate(new Date().toISOString().split('T')[0]);
+    setFormDeliveryTime('12:00');
+    setFormTitle('');
+    setFormElementType('topo_bolo');
+    setFormQty(1);
+    setFormPaper('Color Plus 180g + Lamicote Dourado');
+    setFormPriority('normal');
+    setFormNotes('');
+    setFormModelPhoto('');
+    setFormResponsible(currentUser?.role === 'papelaria' ? 'Lívia' : 'Lívia');
+    setFormTasks([
+      { id: 't1', title: 'Vetorizar arte no Illustrator / Studio', done: false },
+      { id: 't2', title: 'Impressão Color Plus / Fotográfico', done: false },
+      { id: 't3', title: 'Corte e vinco das camadas 3D na plotter', done: false },
+      { id: 't4', title: 'Montagem com fita banana e palitos acrílicos', done: false },
+      { id: 't5', title: 'Conferência do nome, idade e acabamento', done: false },
+      { id: 't6', title: 'Entrega à bancada da confeitaria', done: false },
+    ]);
+    setNewTaskInput('');
+    setDemandModalOpen(true);
+  };
+
+  // Open modal to edit existing demand
+  const handleOpenEditModal = (demand: PaperworkDemand) => {
+    setEditingDemandId(demand.id);
+    setFormIsStandalone(!demand.order_id);
+    setFormOrderId(demand.order_id || orders[0]?.id || '');
+    setFormClient(demand.standalone_client || demand.order?.customer_name || '');
+    setFormTheme(demand.standalone_theme || demand.order?.theme || '');
+    setFormDeliveryDate(
+      demand.order?.event_date || (demand as any).delivery_date || new Date().toISOString().split('T')[0]
+    );
+    setFormDeliveryTime(demand.delivery_to_kitchen_time || '12:00');
+    setFormTitle(demand.title);
+    setFormElementType((demand.element_type as any) || 'topo_bolo');
+    setFormQty(demand.quantity || 1);
+    setFormPaper(demand.paper_type || 'Color Plus 180g + Lamicote');
+    setFormPriority(demand.priority || 'normal');
+    setFormNotes(demand.notes || '');
+    setFormModelPhoto(
+      demand.cake_info?.model_photo || demand.art_urls?.[0] || ''
+    );
+    setFormResponsible(demand.assigned_to || 'Lívia');
+    setFormTasks(demand.checklist || []);
+    setNewTaskInput('');
+    setDemandModalOpen(true);
+  };
+
+  // Delete demand with confirmation
+  const handleDeleteDemand = async (demandId: string, demandTitle: string) => {
+    if (confirm(`Tem certeza que deseja excluir permanentemente a demanda "${demandTitle}"?`)) {
+      setDemands((prev) => prev.filter((d) => d.id !== demandId));
+      const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
+      await stationeryService.deleteDemand(demandId, userProfile);
+      if (demandModalOpen && editingDemandId === demandId) {
+        setDemandModalOpen(false);
+      }
+    }
+  };
+
+  // Add task to modal form
+  const handleModalAddTask = () => {
+    if (!newTaskInput.trim()) return;
+    setFormTasks((prev) => [
+      ...prev,
+      { id: `t-${Date.now()}`, title: newTaskInput.trim(), done: false },
+    ]);
+    setNewTaskInput('');
+  };
+
+  // Remove task from modal form
+  const handleModalRemoveTask = (taskId: string) => {
+    setFormTasks((prev) => prev.filter((t) => t.id !== taskId));
+  };
+
+  // Save Demand (Create or Edit)
+  const handleSaveDemand = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formTitle.trim()) {
+      alert('Por favor, informe o título da demanda.');
+      return;
+    }
+
+    setSavingDemand(true);
+    const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
+
+    const payload: Partial<PaperworkDemand> = {
+      title: formTitle.trim(),
+      element_type: formElementType,
+      quantity: Number(formQty) || 1,
+      paper_type: formPaper,
+      priority: formPriority,
+      notes: formNotes.trim(),
+      assigned_to: formResponsible,
+      delivery_to_kitchen_time: formDeliveryTime,
+      art_urls: formModelPhoto.trim() ? [formModelPhoto.trim()] : [],
+      cake_info: {
+        model_photo: formModelPhoto.trim(),
+        instructions: formNotes.trim(),
+      },
+      checklist: formTasks,
+    };
+
+    if (formIsStandalone) {
+      payload.order_id = undefined;
+      payload.standalone_client = formClient.trim() || 'Cliente Papelaria';
+      payload.standalone_theme = formTheme.trim() || formTitle.trim();
+      (payload as any).delivery_date = formDeliveryDate;
+    } else {
+      payload.order_id = formOrderId;
+    }
+
+    try {
+      if (editingDemandId) {
+        await stationeryService.updateDemand(editingDemandId, payload, userProfile);
+      } else {
+        await stationeryService.createManualDemand(payload, userProfile);
+      }
+      setDemandModalOpen(false);
+      await loadData();
+    } catch (err: any) {
+      alert('Erro ao salvar demanda: ' + (err.message || 'Falha inesperada.'));
+    } finally {
+      setSavingDemand(false);
+    }
+  };
+
+  // Save Partial Quantities
   const handleSaveQuantity = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDemandForQuantity) return;
@@ -130,433 +425,497 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     );
 
     setSelectedDemandForQuantity(null);
-    loadDemands();
+    loadData();
   };
-
-  // Toggle individual task in paperwork demand checklist
-  const handleToggleDemandTask = async (demandId: string, taskIndex: number) => {
-    const demand = demands.find((d) => d.id === demandId);
-    if (!demand || !demand.checklist) return;
-
-    const updatedChecklist = [...demand.checklist];
-    updatedChecklist[taskIndex].done = !updatedChecklist[taskIndex].done;
-
-    // Optimistic update
-    setDemands((prev) =>
-      prev.map((d) => (d.id === demandId ? { ...d, checklist: updatedChecklist } : d))
-    );
-
-    // If all tasks done, advance status to pronto_envio
-    const allDone = updatedChecklist.every((t) => t.done);
-    if (allDone && demand.status !== 'pronto_envio' && demand.status !== 'recebido_confeitaria') {
-      handleStatusChange(demandId, 'pronto_envio');
-    }
-
-    const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
-    await stationeryService.updateChecklist(demandId, updatedChecklist, userProfile);
-  };
-
-  // Complete all tasks and mark theme as done
-  const handleCompleteAllTasks = async (demandId: string) => {
-    const demand = demands.find((d) => d.id === demandId);
-    if (!demand || !demand.checklist) return;
-
-    const updatedChecklist = demand.checklist.map((t) => ({ ...t, done: true }));
-
-    // Optimistic update
-    setDemands((prev) =>
-      prev.map((d) =>
-        d.id === demandId ? { ...d, checklist: updatedChecklist, status: 'pronto_envio' } : d
-      )
-    );
-
-    const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
-    await stationeryService.updateChecklist(demandId, updatedChecklist, userProfile);
-    await stationeryService.updateStatus(demandId, 'pronto_envio', userProfile);
-    loadDemands();
-  };
-
-  // Save Manual Demand
-  const handleSaveManualDemand = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!manualTitle.trim()) return;
-
-    const firstOrderId = demands[0]?.order_id || '00000000-0000-0000-0000-000000000000';
-    const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
-
-    await stationeryService.createManualDemand(
-      {
-        order_id: firstOrderId,
-        title: manualTitle.trim(),
-        element_type: 'manual',
-        quantity: manualQty,
-        paper_type: manualPaper,
-        notes: manualNotes,
-        assigned_to: manualResponsible,
-      },
-      userProfile
-    );
-
-    setManualModalOpen(false);
-    setManualTitle('');
-    setManualQty(1);
-    setManualNotes('');
-    loadDemands();
-  };
-
-  const isLiviaDemand = (d: PaperworkDemand) => {
-    const assigned = (d.assigned_to || 'Lívia').toLowerCase();
-    return assigned.includes('livia') || assigned.includes('lívia');
-  };
-
-  const liviaCount = demands.filter(isLiviaDemand).length;
-  const outrosCount = demands.filter((d) => !isLiviaDemand(d)).length;
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Top Header & Fast Action */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-creme-dark shadow-soft">
         <div>
-          <h2 className="font-serif text-2xl font-bold text-grafite tracking-tight flex items-center space-x-2">
-            <Palette className="w-6 h-6 text-lavanda" />
-            <span>Painel da Papelaria & Quadro de Produção</span>
-          </h2>
-          <p className="text-xs text-grafite-muted">
-            Demandas geradas automaticamente a partir dos bolos e encomendas para a equipe de papelaria.
+          <div className="flex items-center space-x-2">
+            <span className="p-2 bg-rose/10 text-rose-dark rounded-xl">
+              <Palette className="w-5 h-5" />
+            </span>
+            <h1 className="font-serif text-2xl font-bold text-grafite tracking-tight">
+              Agenda de Produção — Papelaria & Topos
+            </h1>
+          </div>
+          <p className="text-xs text-grafite-muted mt-1">
+            Organização cronológica por data de entrega, topos 3D, modelo do bolo e tarefas 100% editáveis pela Lívia e Nathalia.
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        {/* Big Action Button: + Nova Demanda */}
+        <div className="flex items-center space-x-3">
           <button
-            onClick={() => setManualModalOpen(true)}
-            className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-lavanda hover:bg-lavanda-dark text-white text-xs font-semibold shadow-card transition-all"
+            onClick={handleOpenCreateModal}
+            className="flex items-center space-x-2 px-5 py-2.5 rounded-2xl bg-rose-dark hover:bg-rose text-white text-xs font-semibold shadow-soft hover:shadow transition-all"
           >
             <Plus className="w-4 h-4" />
-            <span>Demanda Avulsa</span>
+            <span>+ Nova Demanda (Avulsa ou Pedido)</span>
           </button>
         </div>
       </div>
 
-      {/* Filter by Responsible */}
-      <div className="flex flex-wrap items-center gap-2 p-3 bg-white rounded-2xl border border-creme-dark shadow-soft">
-        <span className="text-xs font-bold text-grafite flex items-center space-x-1 mr-2">
-          <Filter className="w-3.5 h-3.5 text-lavanda" />
-          <span>Responsável:</span>
-        </span>
-        <button
-          onClick={() => setSelectedResponsibleFilter('todos')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-            selectedResponsibleFilter === 'todos'
-              ? 'bg-grafite text-white shadow-xs'
-              : 'bg-creme text-grafite hover:bg-creme-dark'
-          }`}
-        >
-          Todos ({demands.length})
-        </button>
-        <button
-          onClick={() => setSelectedResponsibleFilter('Lívia')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 ${
-            selectedResponsibleFilter === 'Lívia'
-              ? 'bg-lavanda text-white shadow-card'
-              : 'bg-lavanda-faint text-lavanda-dark hover:bg-lavanda-faint/80 border border-lavanda/30'
-          }`}
-        >
-          <span>🌸 Apenas Lívia ({liviaCount})</span>
-        </button>
-        <button
-          onClick={() => setSelectedResponsibleFilter('outros')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-            selectedResponsibleFilter === 'outros'
-              ? 'bg-grafite text-white shadow-xs'
-              : 'bg-creme text-grafite hover:bg-creme-dark'
-          }`}
-        >
-          Outros ({outrosCount})
-        </button>
+      {/* Filter and Search Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-creme-dark shadow-soft">
+        {/* Quick Period Filters */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            onClick={() => setPeriodFilter('todos')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+              periodFilter === 'todos'
+                ? 'bg-grafite text-white shadow-soft'
+                : 'bg-creme/60 text-grafite-muted hover:bg-creme hover:text-grafite'
+            }`}
+          >
+            Todas ({demands.length})
+          </button>
+          <button
+            onClick={() => setPeriodFilter('hoje')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+              periodFilter === 'hoje'
+                ? 'bg-rose-dark text-white shadow-soft'
+                : 'bg-creme/60 text-grafite-muted hover:bg-creme hover:text-grafite'
+            }`}
+          >
+            Hoje
+          </button>
+          <button
+            onClick={() => setPeriodFilter('semana')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+              periodFilter === 'semana'
+                ? 'bg-blue-600 text-white shadow-soft'
+                : 'bg-creme/60 text-grafite-muted hover:bg-creme hover:text-grafite'
+            }`}
+          >
+            Esta Semana
+          </button>
+          <button
+            onClick={() => setPeriodFilter('pendentes')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+              periodFilter === 'pendentes'
+                ? 'bg-amber-600 text-white shadow-soft'
+                : 'bg-creme/60 text-grafite-muted hover:bg-creme hover:text-grafite'
+            }`}
+          >
+            Pendentes
+          </button>
+          <button
+            onClick={() => setPeriodFilter('concluidas')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+              periodFilter === 'concluidas'
+                ? 'bg-emerald-600 text-white shadow-soft'
+                : 'bg-creme/60 text-grafite-muted hover:bg-creme hover:text-grafite'
+            }`}
+          >
+            Concluídas
+          </button>
+        </div>
+
+        {/* Responsible Filter & Search */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          {/* Responsible selector */}
+          <div className="flex items-center space-x-1 bg-creme/50 p-1 rounded-xl border border-creme-dark">
+            <span className="text-[11px] text-grafite-muted px-2 font-medium">Resp:</span>
+            <select
+              value={responsibleFilter}
+              onChange={(e) => setResponsibleFilter(e.target.value as any)}
+              className="bg-white border-0 text-xs font-medium text-grafite rounded-lg px-2 py-1 focus:ring-1 focus:ring-rose"
+            >
+              <option value="todos">Todos</option>
+              <option value="Lívia">Lívia</option>
+              <option value="Nathalia">Nathalia</option>
+              <option value="outros">Outros</option>
+            </select>
+          </div>
+
+          {/* Search Input */}
+          <div className="relative min-w-[220px]">
+            <Search className="w-4 h-4 text-grafite-muted absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Buscar cliente, tema, pedido..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-9 pr-3 py-1.5 bg-creme/40 border border-creme-dark rounded-xl text-xs text-grafite placeholder:text-grafite-muted focus:bg-white focus:outline-none focus:ring-1 focus:ring-rose"
+            />
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-grafite-muted hover:text-grafite"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Kanban Board Container */}
+      {/* Main Agenda List */}
       {loading ? (
-        <div className="py-20 text-center text-xs text-grafite-muted">Carregando quadro da papelaria...</div>
+        <div className="py-20 text-center">
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-rose-dark mb-2"></div>
+          <p className="text-xs text-grafite-muted">Carregando agenda de demandas da papelaria...</p>
+        </div>
+      ) : filteredDemands.length === 0 ? (
+        <div className="py-16 text-center bg-white rounded-3xl border border-creme-dark shadow-soft">
+          <Palette className="w-12 h-12 text-creme-dark mx-auto mb-3" />
+          <h3 className="font-serif text-lg font-bold text-grafite">Nenhuma demanda encontrada</h3>
+          <p className="text-xs text-grafite-muted max-w-sm mx-auto mt-1 mb-4">
+            {searchTerm || periodFilter !== 'todos' || responsibleFilter !== 'todos'
+              ? 'Nenhum resultado corresponde aos filtros selecionados. Tente ajustar os filtros acima.'
+              : 'Não há demandas cadastradas na papelaria no momento.'}
+          </p>
+          <button
+            onClick={handleOpenCreateModal}
+            className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-rose-dark text-white text-xs font-semibold hover:bg-rose shadow-soft"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Criar Primeira Demanda</span>
+          </button>
+        </div>
       ) : (
-        <div className="flex gap-4 overflow-x-auto pb-6 select-none min-h-[600px]">
-          {KANBAN_COLUMNS.map((col) => {
-            let columnDemands = demands.filter((d) => d.status === col.id);
+        <div className="space-y-4">
+          {filteredDemands.map((demand) => {
+            const cakePhoto =
+              demand.cake_info?.model_photo ||
+              demand.art_urls?.[0] ||
+              demand.order?.reference_images?.[0] ||
+              '';
 
-            if (selectedResponsibleFilter === 'Lívia') {
-              columnDemands = columnDemands.filter(isLiviaDemand);
-            } else if (selectedResponsibleFilter === 'outros') {
-              columnDemands = columnDemands.filter((d) => !isLiviaDemand(d));
-            }
+            const statusConfig = PAPERWORK_STATUS_CONFIG[demand.status] || {
+              label: demand.status,
+              bg: 'bg-creme',
+              text: 'text-grafite',
+              border: 'border-creme-dark',
+            };
+
+            const completedTasksCount = (demand.checklist || []).filter((t) => t.done).length;
+            const totalTasksCount = (demand.checklist || []).length;
+            const progressPercent = totalTasksCount > 0 ? Math.round((completedTasksCount / totalTasksCount) * 100) : 0;
+
+            const isStandalone = !demand.order_id || demand.order?.order_number === 'AVULSO';
 
             return (
               <div
-                key={col.id}
-                onDragOver={handleDragOver}
-                onDrop={(e) => handleDrop(e, col.id)}
-                className={`w-80 shrink-0 bg-white rounded-2xl border border-creme-dark flex flex-col border-t-4 ${col.color} shadow-soft`}
+                key={demand.id}
+                className="bg-white rounded-3xl border border-creme-dark p-5 shadow-soft hover:shadow-md transition-all space-y-4"
               >
-                {/* Column Header */}
-                <div className="p-3 border-b border-creme-dark flex items-center justify-between bg-creme-light/40">
-                  <h3 className="font-bold text-xs text-grafite">{col.title}</h3>
-                  <span className="w-5 h-5 rounded-full bg-creme-dark text-grafite text-[10px] font-bold flex items-center justify-center">
-                    {columnDemands.length}
-                  </span>
+                {/* Header Row: Date & Time, Order / Standalone Badge, Title & Status Selector */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-creme-dark pb-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Date Badge */}
+                    <span className="flex items-center space-x-1 px-3 py-1 rounded-xl bg-creme font-mono text-xs font-bold text-grafite border border-creme-dark">
+                      <Calendar className="w-3.5 h-3.5 text-rose-dark" />
+                      <span>{demand.order?.event_date || (demand as any).delivery_date || 'Data não definida'}</span>
+                    </span>
+
+                    {/* Delivery Time Badge */}
+                    <span className="flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold">
+                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Entregar até {demand.delivery_to_kitchen_time || '12:00'}</span>
+                    </span>
+
+                    {/* Order or Standalone Pill */}
+                    {isStandalone ? (
+                      <span className="px-2.5 py-1 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 text-[11px] font-bold">
+                        Demanda Avulsa
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => demand.order_id && onOpenOrder(demand.order_id)}
+                        className="flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-all"
+                      >
+                        <span>Pedido #{demand.order?.order_number}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </button>
+                    )}
+
+                    {/* Priority Badge */}
+                    {demand.priority === 'urgente' && (
+                      <span className="px-2 py-0.5 rounded-lg bg-red-100 text-red-700 font-bold text-[10px] animate-pulse">
+                        URGENTE
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Right Actions: Status Dropdown, Edit & Delete */}
+                  <div className="flex items-center space-x-2">
+                    {/* Status Dropdown */}
+                    <div className="relative">
+                      <select
+                        value={demand.status}
+                        onChange={(e) => handleStatusChange(demand.id, e.target.value as PaperworkStatus)}
+                        className={`text-xs font-bold px-3 py-1.5 rounded-xl border appearance-none pr-7 cursor-pointer focus:outline-none focus:ring-2 focus:ring-rose ${statusConfig.bg} ${statusConfig.text} ${statusConfig.border}`}
+                      >
+                        {Object.entries(PAPERWORK_STATUS_CONFIG).map(([stKey, stCfg]) => (
+                          <option key={stKey} value={stKey}>
+                            {stCfg.label}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs">
+                        ▼
+                      </span>
+                    </div>
+
+                    {/* Edit Demand */}
+                    <button
+                      onClick={() => handleOpenEditModal(demand)}
+                      title="Editar informações da demanda"
+                      className="p-1.5 text-grafite-muted hover:text-grafite hover:bg-creme rounded-xl border border-creme-dark transition-all"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+
+                    {/* Delete Demand */}
+                    <button
+                      onClick={() => handleDeleteDemand(demand.id, demand.title)}
+                      title="Excluir demanda permanentemente"
+                      className="p-1.5 text-grafite-muted hover:text-red-600 hover:bg-red-50 rounded-xl border border-creme-dark transition-all"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
-                {/* Cards Container */}
-                <div className="p-2 space-y-2.5 flex-1 overflow-y-auto max-h-[72vh]">
-                  {columnDemands.length === 0 ? (
-                    <div className="h-28 flex items-center justify-center border border-dashed border-creme-dark/60 rounded-xl text-[11px] text-grafite-muted/60">
-                      Solte aqui
-                    </div>
-                  ) : (
-                    columnDemands.map((demand) => {
-                      const isComplete = demand.produced_quantity >= demand.quantity;
-                      const modelPhoto =
-                        demand.cake_info?.model_photo ||
-                        demand.art_urls?.[0] ||
-                        demand.order?.reference_images?.[0] ||
-                        'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80';
+                {/* Middle Row: Cake / Art Photo Thumbnail + Details + Instructions */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                  {/* Photo Column */}
+                  <div className="md:col-span-3 lg:col-span-2">
+                    {cakePhoto ? (
+                      <div
+                        onClick={() => setZoomedImage(cakePhoto)}
+                        className="group relative cursor-pointer overflow-hidden rounded-2xl border border-creme-dark bg-creme aspect-square flex items-center justify-center shadow-soft"
+                      >
+                        <img
+                          src={cakePhoto}
+                          alt="Modelo do Bolo"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-[11px] font-semibold space-x-1">
+                          <Maximize2 className="w-3.5 h-3.5" />
+                          <span>Ampliar</span>
+                        </div>
+                        <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/60 text-white text-[9px] font-medium backdrop-blur-sm">
+                          Modelo
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl border border-dashed border-creme-dark bg-creme/50 aspect-square flex flex-col items-center justify-center text-grafite-muted p-2 text-center">
+                        <CakeIcon className="w-7 h-7 text-creme-dark mb-1" />
+                        <span className="text-[10px] leading-tight">Sem foto do modelo</span>
+                      </div>
+                    )}
+                  </div>
 
-                      return (
+                  {/* Demand & Order Details */}
+                  <div className="md:col-span-9 lg:col-span-10 space-y-2">
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="font-serif text-lg font-bold text-grafite">
+                          {demand.title}
+                        </h3>
+                        <span className="text-xs font-semibold text-rose-dark px-2.5 py-0.5 rounded-lg bg-rose/10">
+                          Responsável: {demand.assigned_to || 'Lívia'}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-grafite-muted mt-0.5">
+                        <span className="font-bold text-grafite">
+                          Cliente: {demand.order?.customer_name || demand.standalone_client || 'Cliente Papelaria'}
+                        </span>
+                        {demand.order?.birthday_person && (
+                          <span>
+                            • Aniversariante: <strong className="text-grafite">{demand.order.birthday_person}</strong>{' '}
+                            {demand.order.age ? `(${demand.order.age} anos)` : ''}
+                          </span>
+                        )}
+                        <span>
+                          • Tema: <strong className="text-grafite">{demand.order?.theme || demand.standalone_theme || 'Geral'}</strong>
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Specs Pills: Paper, Element, Quantity */}
+                    <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                      <span className="px-2.5 py-1 rounded-xl bg-creme/70 text-grafite font-medium border border-creme-dark flex items-center space-x-1.5">
+                        <Layers className="w-3.5 h-3.5 text-rose-dark" />
+                        <span>Papel: {demand.paper_type || 'Color Plus 180g'}</span>
+                      </span>
+
+                      <span className="px-2.5 py-1 rounded-xl bg-creme/70 text-grafite font-medium border border-creme-dark flex items-center space-x-1.5">
+                        <Scissors className="w-3.5 h-3.5 text-rose-dark" />
+                        <span>Qtd Solicitada: {demand.quantity} un</span>
+                      </span>
+
+                      {/* Partial progress trigger */}
+                      <button
+                        onClick={() => {
+                          setSelectedDemandForQuantity(demand);
+                          setProducedInput(demand.produced_quantity || 0);
+                          setSeparatedInput(demand.separated_quantity || 0);
+                        }}
+                        className="px-2.5 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 font-medium border border-blue-200 flex items-center space-x-1.5 transition-all"
+                      >
+                        <CheckSquare className="w-3.5 h-3.5 text-blue-600" />
+                        <span>
+                          Produção: {demand.produced_quantity || 0}/{demand.quantity} un (
+                          {demand.separated_quantity || 0} separados)
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Notes & Instructions */}
+                    {(demand.notes || demand.cake_info?.instructions) && (
+                      <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 mt-2">
+                        <p className="font-semibold flex items-center space-x-1 mb-0.5">
+                          <FileText className="w-3.5 h-3.5 text-amber-700" />
+                          <span>Instruções da Confeitaria / Observações:</span>
+                        </p>
+                        <p className="whitespace-pre-line text-[11px] text-amber-950">
+                          {demand.notes || demand.cake_info?.instructions}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bottom Row: Manual Tasks Checklist (100% Editable) */}
+                <div className="pt-3 border-t border-creme-dark">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center space-x-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      <span className="text-xs font-bold text-grafite">
+                        Tarefas de Produção ({completedTasksCount}/{totalTasksCount} concluídas)
+                      </span>
+                    </div>
+
+                    {/* Progress indicator */}
+                    <div className="flex items-center space-x-2">
+                      <div className="w-24 bg-creme-dark rounded-full h-2 overflow-hidden">
                         <div
-                          key={demand.id}
-                          draggable
-                          onDragStart={(e) => handleDragStart(e, demand.id)}
-                          className="p-3.5 bg-creme-light rounded-2xl border border-creme-dark hover:border-lavanda shadow-sm hover:shadow-card transition-all cursor-grab active:cursor-grabbing space-y-2.5 group"
-                        >
-                          {/* Order Ref, Responsible & Priority */}
-                          <div className="flex items-center justify-between text-[10px]">
-                            <div className="flex items-center space-x-1.5">
+                          className="bg-emerald-500 h-2 rounded-full transition-all duration-300"
+                          style={{ width: `${progressPercent}%` }}
+                        ></div>
+                      </div>
+                      <span className="text-[11px] font-mono text-grafite-muted">{progressPercent}%</span>
+                    </div>
+                  </div>
+
+                  {/* Tasks List */}
+                  <div className="space-y-1.5 bg-creme/30 p-3 rounded-2xl border border-creme-dark">
+                    {(demand.checklist || []).map((task) => (
+                      <div
+                        key={task.id}
+                        className="flex items-center justify-between group py-1 px-2 rounded-xl hover:bg-white transition-all text-xs"
+                      >
+                        <div className="flex items-center space-x-2.5 flex-1 min-w-0">
+                          {/* Checkbox */}
+                          <button
+                            type="button"
+                            onClick={() => handleToggleTask(demand.id, task.id)}
+                            className="text-grafite-muted hover:text-rose-dark transition-colors shrink-0"
+                          >
+                            {task.done ? (
+                              <CheckSquare className="w-4 h-4 text-emerald-600" />
+                            ) : (
+                              <Square className="w-4 h-4 text-creme-dark group-hover:text-grafite-muted" />
+                            )}
+                          </button>
+
+                          {/* Editable Task Title */}
+                          {editingTask?.demandId === demand.id && editingTask?.taskId === task.id ? (
+                            <div className="flex items-center space-x-2 flex-1">
+                              <input
+                                type="text"
+                                value={editingTask.title}
+                                autoFocus
+                                onChange={(e) =>
+                                  setEditingTask((prev) => (prev ? { ...prev, title: e.target.value } : null))
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') handleSaveEditedTask();
+                                  if (e.key === 'Escape') setEditingTask(null);
+                                }}
+                                className="flex-1 px-2 py-0.5 text-xs bg-white border border-rose rounded-lg focus:outline-none"
+                              />
                               <button
-                                onClick={() => demand.order_id && onOpenOrder(demand.order_id)}
-                                className="font-mono font-bold text-rose hover:underline"
+                                onClick={handleSaveEditedTask}
+                                className="p-1 text-emerald-600 hover:bg-emerald-50 rounded"
                               >
-                                #{demand.order?.order_number || 'Pedido'}
+                                <Check className="w-3.5 h-3.5" />
                               </button>
-                              <span className="px-2 py-0.5 rounded-full font-bold text-[9px] bg-lavanda-faint text-lavanda-dark border border-lavanda/30 flex items-center space-x-1">
-                                <span>🌸 {demand.assigned_to || 'Lívia'}</span>
-                              </span>
+                              <button
+                                onClick={() => setEditingTask(null)}
+                                className="p-1 text-grafite-muted hover:bg-creme rounded"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
                             </div>
+                          ) : (
                             <span
-                              className={`px-1.5 py-0.5 rounded-full font-bold uppercase text-[9px] ${
-                                demand.priority === 'urgente'
-                                  ? 'bg-rose-faint text-rose-dark'
-                                  : 'bg-white text-grafite-muted'
+                              onClick={() =>
+                                setEditingTask({ demandId: demand.id, taskId: task.id, title: task.title })
+                              }
+                              title="Clique para editar o texto desta tarefa"
+                              className={`cursor-pointer truncate flex-1 hover:text-rose-dark ${
+                                task.done ? 'line-through text-grafite-muted' : 'text-grafite font-medium'
                               }`}
                             >
-                              {demand.priority}
+                              {task.title}
                             </span>
-                          </div>
-
-                          {/* Foto do Modelo do Bolo */}
-                          {modelPhoto && (
-                            <div
-                              onClick={() => setZoomedImage(modelPhoto)}
-                              className="relative aspect-video rounded-xl overflow-hidden border border-lavanda/30 bg-creme cursor-pointer group shadow-xs"
-                              title="Clique para ampliar o modelo do bolo"
-                            >
-                              <img
-                                src={modelPhoto}
-                                alt="Modelo do Bolo"
-                                onError={(e) => {
-                                  (e.target as HTMLImageElement).src =
-                                    'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80';
-                                }}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                              />
-                              <div className="absolute inset-0 bg-grafite/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                <span className="p-1.5 bg-white text-grafite rounded-lg text-[10px] font-bold flex items-center space-x-1">
-                                  <Maximize2 className="w-3 h-3 text-rose" />
-                                  <span>Ver Modelo</span>
-                                </span>
-                              </div>
-                              <span className="absolute bottom-1 left-1 bg-grafite/80 text-white text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center space-x-1">
-                                <Camera className="w-2.5 h-2.5 text-rose" />
-                                <span>Modelo do Bolo</span>
-                              </span>
-                            </div>
                           )}
-
-                          {/* Demand Title */}
-                          <h4 className="text-xs font-bold text-grafite line-clamp-2 leading-tight">
-                            {demand.title}
-                          </h4>
-
-                          {/* Customer & Theme info */}
-                          {demand.order && (
-                            <p className="text-[11px] text-grafite-muted line-clamp-1">
-                              {demand.order.customer_name} • <b>{demand.order.theme}</b>
-                            </p>
-                          )}
-
-                          {/* Detalhes do Bolo */}
-                          <div className="p-2 bg-white/90 rounded-xl border border-creme-dark text-[10px] space-y-0.5">
-                            <p className="font-bold text-grafite flex items-center space-x-1">
-                              <CakeIcon className="w-3 h-3 text-rose" />
-                              <span>
-                                {demand.cake_info?.cake_type || 'Bolo Decorado em Chantininho'} ({demand.cake_info?.weight_kg || '3.5'}kg)
-                              </span>
-                            </p>
-                            <p className="text-lavanda-dark font-semibold">
-                              Inscrição: "{demand.cake_info?.name_and_age || demand.order?.birthday_person || 'Clara 5 Anos'}"
-                            </p>
-                          </div>
-
-                          {/* O que a Lívia precisa fazer */}
-                          <div className="p-2.5 bg-lavanda-faint/60 rounded-xl border border-lavanda/30 text-xs">
-                            <span className="font-bold text-lavanda-dark text-[10px] uppercase block mb-1 flex items-center space-x-1">
-                              <Scissors className="w-3 h-3 text-lavanda" />
-                              <span>O que a {demand.assigned_to || 'Lívia'} precisa fazer:</span>
-                            </span>
-                            <p className="text-grafite text-[11px] leading-relaxed whitespace-pre-wrap">
-                              {demand.notes ||
-                                demand.cake_info?.instructions ||
-                                'Fazer topo em 3 camadas com borboletas 3D vazadas e nome Clara em lamicote dourado. Cores rosé e lavanda para combinar com o bolo.'}
-                            </p>
-                          </div>
-
-                          {/* CHECKLIST DE TAREFAS DA PAPELARIA (ORGANIZAÇÃO PASSO A PASSO) */}
-                          <div className="p-2.5 bg-white rounded-xl border border-creme-dark space-y-2 shadow-xs">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[10px] font-bold text-grafite uppercase tracking-wider flex items-center space-x-1">
-                                <CheckSquare className="w-3.5 h-3.5 text-lavanda" />
-                                <span>
-                                  Tarefas ({demand.checklist?.filter((t) => t.done).length || 0}/
-                                  {demand.checklist?.length || 0})
-                                </span>
-                              </span>
-                              <span className="text-[9px] font-bold text-lavanda-dark">
-                                {Math.round(
-                                  ((demand.checklist?.filter((t) => t.done).length || 0) /
-                                    (demand.checklist?.length || 1)) *
-                                    100
-                                )}
-                                % feito
-                              </span>
-                            </div>
-
-                            {/* Barra de Progresso */}
-                            <div className="w-full bg-creme-dark/60 h-1.5 rounded-full overflow-hidden">
-                              <div
-                                className="bg-lavanda h-full rounded-full transition-all duration-300"
-                                style={{
-                                  width: `${Math.round(
-                                    ((demand.checklist?.filter((t) => t.done).length || 0) /
-                                      (demand.checklist?.length || 1)) *
-                                      100
-                                  )}%`,
-                                }}
-                              />
-                            </div>
-
-                            {/* Lista de Tarefas Interativas */}
-                            <div className="space-y-1 pt-1 max-h-48 overflow-y-auto">
-                              {demand.checklist?.map((task, tIdx) => (
-                                <button
-                                  key={task.id || tIdx}
-                                  type="button"
-                                  onClick={() => handleToggleDemandTask(demand.id, tIdx)}
-                                  className={`w-full flex items-start space-x-2 p-1.5 rounded-lg text-left text-[11px] transition-all ${
-                                    task.done
-                                      ? 'bg-verde-faint/60 text-verde-dark'
-                                      : 'bg-creme-light/60 hover:bg-creme text-grafite'
-                                  }`}
-                                >
-                                  <span className="mt-0.5 shrink-0">
-                                    {task.done ? (
-                                      <CheckSquare className="w-3.5 h-3.5 text-verde" />
-                                    ) : (
-                                      <Square className="w-3.5 h-3.5 text-grafite-muted" />
-                                    )}
-                                  </span>
-                                  <span
-                                    className={`leading-tight ${
-                                      task.done ? 'line-through opacity-75' : 'font-medium'
-                                    }`}
-                                  >
-                                    {task.title}
-                                  </span>
-                                </button>
-                              ))}
-                            </div>
-
-                            {/* Botão de Ação / Conclusão de Tema */}
-                            {demand.checklist && demand.checklist.every((t) => t.done) ? (
-                              <div className="pt-1 flex items-center justify-center space-x-1 text-verde-dark bg-verde-faint py-1 px-2 rounded-lg font-bold text-[10px] border border-verde/30">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-verde" />
-                                <span>✓ Tema e Demanda Concluídos!</span>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleCompleteAllTasks(demand.id)}
-                                className="w-full mt-1 py-1.5 px-2 rounded-xl bg-lavanda-faint hover:bg-lavanda text-lavanda-dark hover:text-white font-bold text-[10px] flex items-center justify-center space-x-1.5 transition-all shadow-xs"
-                              >
-                                <Check className="w-3 h-3" />
-                                <span>Marcar Tema como Feito / Concluído</span>
-                              </button>
-                            )}
-                          </div>
-
-                          {/* Tags de Prazo e Papel */}
-                          <div className="text-[10px] text-grafite-light space-y-0.5">
-                            {demand.paper_type && (
-                              <p className="truncate">
-                                <b>Papel:</b> {demand.paper_type}
-                              </p>
-                            )}
-                            <p className="text-rose-dark font-medium flex items-center space-x-1">
-                              <Clock className="w-3 h-3" />
-                              <span>Entrega Confeitaria: {demand.delivery_to_kitchen_time || '12:00'}</span>
-                            </p>
-                          </div>
-
-                          {/* Quantities & Partial Production Button */}
-                          <div className="pt-2 border-t border-creme-dark flex items-center justify-between">
-                            <button
-                              onClick={() => {
-                                setSelectedDemandForQuantity(demand);
-                                setProducedInput(demand.produced_quantity || 0);
-                                setSeparatedInput(demand.separated_quantity || 0);
-                              }}
-                              className="text-[10px] font-bold text-lavanda-dark hover:underline flex items-center space-x-1"
-                              title="Registrar Produção Parcial"
-                            >
-                              <Package className="w-3 h-3" />
-                              <span>
-                                {demand.produced_quantity}/{demand.quantity} produzidos
-                              </span>
-                            </button>
-
-                            {isComplete && (
-                              <span className="text-verde font-bold text-[10px] flex items-center space-x-0.5">
-                                <CheckCircle2 className="w-3 h-3" />
-                                <span>Pronto</span>
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Mobile status select */}
-                          <div className="lg:hidden pt-2 border-t border-creme-dark">
-                            <label className="text-[9px] text-grafite-muted block mb-0.5">Mover etapa:</label>
-                            <select
-                              value={demand.status}
-                              onChange={(e) => handleStatusChange(demand.id, e.target.value as PaperworkStatus)}
-                              className="w-full text-[10px] p-1 rounded-lg border border-creme-dark bg-white font-medium"
-                            >
-                              {KANBAN_COLUMNS.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.title}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
                         </div>
-                      );
-                    })
-                  )}
+
+                        {/* Task Action Buttons (Edit & Delete) */}
+                        <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity ml-2 shrink-0">
+                          <button
+                            onClick={() =>
+                              setEditingTask({ demandId: demand.id, taskId: task.id, title: task.title })
+                            }
+                            title="Editar texto da tarefa"
+                            className="p-1 text-grafite-muted hover:text-grafite hover:bg-creme rounded"
+                          >
+                            <Edit2 className="w-3 h-3" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteTask(demand.id, task.id)}
+                            title="Excluir tarefa"
+                            className="p-1 text-grafite-muted hover:text-red-600 hover:bg-red-50 rounded"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+
+                    {/* Inline Input to Add New Task */}
+                    <div className="flex items-center space-x-2 pt-2 border-t border-creme-dark">
+                      <input
+                        type="text"
+                        placeholder="+ Adicionar nova tarefa personalizada..."
+                        value={inlineNewTask[demand.id] || ''}
+                        onChange={(e) =>
+                          setInlineNewTask((prev) => ({ ...prev, [demand.id]: e.target.value }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleAddInlineTask(demand.id);
+                        }}
+                        className="flex-1 px-3 py-1.5 text-xs bg-white border border-creme-dark rounded-xl text-grafite placeholder:text-grafite-muted focus:outline-none focus:ring-1 focus:ring-rose"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleAddInlineTask(demand.id)}
+                        disabled={!inlineNewTask[demand.id]?.trim()}
+                        className="px-3 py-1.5 rounded-xl bg-grafite hover:bg-rose text-white text-xs font-semibold disabled:opacity-40 transition-all shadow-soft"
+                      >
+                        Adicionar
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             );
@@ -564,57 +923,389 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
         </div>
       )}
 
-      {/* Modal: Atualizar Quantidades Produzidas / Separadas */}
-      {selectedDemandForQuantity && (
-        <div className="fixed inset-0 z-50 bg-grafite/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-dropdown border border-creme-dark animate-in fade-in">
-            <h3 className="font-serif text-base font-bold text-grafite mb-1">
-              Registro de Produção Parcial
-            </h3>
-            <p className="text-xs text-grafite-muted mb-4">{selectedDemandForQuantity.title}</p>
+      {/* Modal: Nova Demanda / Editar Demanda */}
+      {demandModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5 border border-creme-dark">
+            <div className="flex items-center justify-between border-b border-creme-dark pb-3">
+              <div className="flex items-center space-x-2">
+                <Palette className="w-5 h-5 text-rose-dark" />
+                <h2 className="font-serif text-xl font-bold text-grafite">
+                  {editingDemandId ? 'Editar Demanda de Papelaria' : 'Nova Demanda de Papelaria'}
+                </h2>
+              </div>
+              <button
+                onClick={() => setDemandModalOpen(false)}
+                className="p-1 rounded-full text-grafite-muted hover:text-grafite hover:bg-creme"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-            <form onSubmit={handleSaveQuantity} className="space-y-4">
+            <form onSubmit={handleSaveDemand} className="space-y-4 text-xs">
+              {/* Type Switch: Demanda Avulsa vs Vinculada a Pedido */}
+              <div className="p-3 bg-creme/40 rounded-2xl border border-creme-dark space-y-2">
+                <label className="font-bold text-grafite block">Vínculo da Demanda:</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFormIsStandalone(true)}
+                    className={`p-2.5 rounded-xl text-xs font-semibold border transition-all text-left ${
+                      formIsStandalone
+                        ? 'bg-rose-dark text-white border-rose-dark shadow-soft'
+                        : 'bg-white text-grafite border-creme-dark hover:bg-creme'
+                    }`}
+                  >
+                    🌸 Demanda Avulsa
+                    <span className="block text-[10px] font-normal opacity-80">
+                      Criada diretamente na papelaria pela Lívia
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setFormIsStandalone(false)}
+                    className={`p-2.5 rounded-xl text-xs font-semibold border transition-all text-left ${
+                      !formIsStandalone
+                        ? 'bg-rose-dark text-white border-rose-dark shadow-soft'
+                        : 'bg-white text-grafite border-creme-dark hover:bg-creme'
+                    }`}
+                  >
+                    🎂 Vincular a Pedido
+                    <span className="block text-[10px] font-normal opacity-80">
+                      Associada a uma encomenda da confeitaria
+                    </span>
+                  </button>
+                </div>
+
+                {/* If Linked: select order */}
+                {!formIsStandalone && (
+                  <div className="pt-2">
+                    <label className="font-bold text-grafite block mb-1">Selecione o Pedido:</label>
+                    <select
+                      value={formOrderId}
+                      onChange={(e) => setFormOrderId(e.target.value)}
+                      className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs text-grafite focus:ring-1 focus:ring-rose"
+                    >
+                      {orders.map((ord) => (
+                        <option key={ord.id} value={ord.id}>
+                          #{ord.order_number} — {ord.customer_name} ({ord.theme}) — Data: {ord.event_date}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* If Standalone: client, theme, delivery date */}
+                {formIsStandalone && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+                    <div>
+                      <label className="font-semibold text-grafite block mb-1">Cliente / Solicitante:</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: Ana Maria"
+                        value={formClient}
+                        onChange={(e) => setFormClient(e.target.value)}
+                        className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-grafite block mb-1">Tema / Ocasião:</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: Jardim Encantado"
+                        value={formTheme}
+                        onChange={(e) => setFormTheme(e.target.value)}
+                        className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-grafite block mb-1">Data de Entrega:</label>
+                      <input
+                        type="date"
+                        value={formDeliveryDate}
+                        onChange={(e) => setFormDeliveryDate(e.target.value)}
+                        className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Title & Element Type */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="font-bold text-grafite block mb-1">
+                    Título da Demanda *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Topo de Bolo 3D — Sophia (5 anos)"
+                    value={formTitle}
+                    onChange={(e) => setFormTitle(e.target.value)}
+                    className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-grafite block mb-1">Tipo de Elemento:</label>
+                  <select
+                    value={formElementType}
+                    onChange={(e) => setFormElementType(e.target.value as any)}
+                    className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                  >
+                    <option value="topo_bolo">Topo de Bolo</option>
+                    <option value="aplique">Apliques 3D</option>
+                    <option value="adesivo">Adesivos / Tags</option>
+                    <option value="caixinha">Caixinhas / Forminhas</option>
+                    <option value="manual">Outro Personalizado</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Qty, Paper, Time, Priority, Responsible */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="font-semibold text-grafite block mb-1">Quantidade:</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={formQty}
+                    onChange={(e) => setFormQty(Number(e.target.value) || 1)}
+                    className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-grafite block mb-1">Horário Entrega:</label>
+                  <input
+                    type="time"
+                    value={formDeliveryTime}
+                    onChange={(e) => setFormDeliveryTime(e.target.value)}
+                    className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-grafite block mb-1">Prioridade:</label>
+                  <select
+                    value={formPriority}
+                    onChange={(e) => setFormPriority(e.target.value as any)}
+                    className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                  >
+                    <option value="baixa">Baixa</option>
+                    <option value="normal">Normal</option>
+                    <option value="alta">Alta</option>
+                    <option value="urgente">Urgente</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-semibold text-grafite block mb-1">Responsável:</label>
+                  <select
+                    value={formResponsible}
+                    onChange={(e) => setFormResponsible(e.target.value)}
+                    className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                  >
+                    <option value="Lívia">Lívia</option>
+                    <option value="Nathalia">Nathalia</option>
+                    <option value="Equipe">Equipe</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Paper Type & Model Photo */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-grafite block mb-1">Tipo de Papel / Materiais:</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Color Plus 180g + Lamicote Dourado"
+                    value={formPaper}
+                    onChange={(e) => setFormPaper(e.target.value)}
+                    className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-grafite block mb-1">URL da Foto do Modelo / Arte:</label>
+                  <input
+                    type="url"
+                    placeholder="https://exemplo.com/foto-modelo.jpg"
+                    value={formModelPhoto}
+                    onChange={(e) => setFormModelPhoto(e.target.value)}
+                    className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                  />
+                </div>
+              </div>
+
+              {/* Photo Preview if supplied */}
+              {formModelPhoto && (
+                <div className="flex items-center space-x-3 p-2 bg-creme/50 rounded-xl border border-creme-dark">
+                  <img
+                    src={formModelPhoto}
+                    alt="Preview"
+                    className="w-12 h-12 object-cover rounded-lg border border-creme-dark"
+                  />
+                  <span className="text-[11px] text-grafite-muted">Pré-visualização do modelo carregada.</span>
+                </div>
+              )}
+
+              {/* Notes */}
               <div>
-                <label className="block text-xs font-semibold text-grafite mb-1">
-                  Quantidade Produzida (Total: {selectedDemandForQuantity.quantity})
-                </label>
+                <label className="font-semibold text-grafite block mb-1">Observações e Detalhes Especiais:</label>
+                <textarea
+                  rows={2}
+                  placeholder="Instruções sobre camadas, cores, acabamento com acetato, etc..."
+                  value={formNotes}
+                  onChange={(e) => setFormNotes(e.target.value)}
+                  className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                />
+              </div>
+
+              {/* Initial Tasks List */}
+              <div className="space-y-2 pt-2 border-t border-creme-dark">
+                <label className="font-bold text-grafite block">Tarefas Manuais Desta Demanda:</label>
+                <div className="space-y-1.5 max-h-36 overflow-y-auto bg-creme/30 p-2 rounded-xl border border-creme-dark">
+                  {formTasks.map((t) => (
+                    <div key={t.id} className="flex items-center justify-between py-1 px-2 bg-white rounded-lg text-xs">
+                      <span className="text-grafite">{t.title}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleModalRemoveTask(t.id)}
+                        className="text-grafite-muted hover:text-red-600 p-0.5"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="text"
+                    placeholder="Adicionar tarefa manual..."
+                    value={newTaskInput}
+                    onChange={(e) => setNewTaskInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleModalAddTask();
+                      }
+                    }}
+                    className="flex-1 p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleModalAddTask}
+                    className="px-3 py-2 bg-creme-dark hover:bg-rose-dark hover:text-white rounded-xl text-xs font-semibold text-grafite transition-all"
+                  >
+                    + Adicionar
+                  </button>
+                </div>
+              </div>
+
+              {/* Actions Footer */}
+              <div className="flex items-center justify-between pt-3 border-t border-creme-dark">
+                {editingDemandId ? (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteDemand(editingDemandId, formTitle)}
+                    className="px-4 py-2 rounded-xl text-red-600 hover:bg-red-50 text-xs font-semibold flex items-center space-x-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Excluir Demanda</span>
+                  </button>
+                ) : (
+                  <div></div>
+                )}
+
+                <div className="flex items-center space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => setDemandModalOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-creme-dark text-grafite text-xs hover:bg-creme"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingDemand}
+                    className="px-5 py-2 rounded-xl bg-rose-dark hover:bg-rose text-white text-xs font-semibold shadow-soft disabled:opacity-50 flex items-center space-x-1.5"
+                  >
+                    {savingDemand ? (
+                      <span>Salvando...</span>
+                    ) : (
+                      <>
+                        <Check className="w-4 h-4" />
+                        <span>{editingDemandId ? 'Salvar Alterações' : 'Criar Demanda'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Editar Quantidades Parciais */}
+      {selectedDemandForQuantity && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 border border-creme-dark">
+            <div className="flex items-center justify-between border-b border-creme-dark pb-2">
+              <h3 className="font-serif text-lg font-bold text-grafite">Atualizar Produção</h3>
+              <button
+                onClick={() => setSelectedDemandForQuantity(null)}
+                className="p-1 rounded-full text-grafite-muted hover:text-grafite hover:bg-creme"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-grafite-muted">
+              Demanda: <strong>{selectedDemandForQuantity.title}</strong> (Total: {selectedDemandForQuantity.quantity} un)
+            </p>
+
+            <form onSubmit={handleSaveQuantity} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-grafite block mb-1">Unidades Produzidas:</label>
                 <input
                   type="number"
                   min="0"
                   max={selectedDemandForQuantity.quantity}
                   value={producedInput}
-                  onChange={(e) => setProducedInput(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 rounded-xl border border-creme-dark text-xs font-bold"
+                  onChange={(e) => setProducedInput(Number(e.target.value) || 0)}
+                  className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-grafite mb-1">
-                  Quantidade Separada p/ Confeitaria
-                </label>
+                <label className="font-bold text-grafite block mb-1">Unidades Separadas no Kit:</label>
                 <input
                   type="number"
                   min="0"
                   max={selectedDemandForQuantity.quantity}
                   value={separatedInput}
-                  onChange={(e) => setSeparatedInput(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 rounded-xl border border-creme-dark text-xs font-bold"
+                  onChange={(e) => setSeparatedInput(Number(e.target.value) || 0)}
+                  className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
                 />
               </div>
 
-              <div className="flex items-center justify-end space-x-2 pt-2">
+              <div className="flex items-center justify-end space-x-2 pt-2 border-t border-creme-dark">
                 <button
                   type="button"
                   onClick={() => setSelectedDemandForQuantity(null)}
-                  className="px-4 py-2 rounded-xl border border-creme-dark text-xs font-semibold hover:bg-creme"
+                  className="px-3 py-1.5 rounded-xl border border-creme-dark text-grafite text-xs hover:bg-creme"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-lavanda text-white text-xs font-semibold hover:bg-lavanda-dark"
+                  className="px-4 py-1.5 rounded-xl bg-rose-dark hover:bg-rose text-white text-xs font-semibold shadow-soft"
                 >
-                  Salvar
+                  Salvar Progresso
                 </button>
               </div>
             </form>
@@ -622,127 +1313,24 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
         </div>
       )}
 
-      {/* Modal: Demanda Avulsa */}
-      {manualModalOpen && (
-        <div className="fixed inset-0 z-50 bg-grafite/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-dropdown border border-creme-dark animate-in fade-in">
-            <h3 className="font-serif text-base font-bold text-grafite mb-1">
-              Cadastrar Demanda Avulsa de Papelaria
-            </h3>
-            <p className="text-xs text-grafite-muted mb-4">
-              Crie demandas de itens de papelaria sob demanda não vinculadas a produtos tabelados.
-            </p>
-
-            <form onSubmit={handleSaveManualDemand} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-grafite mb-1">Título do Elemento</label>
-                <input
-                  type="text"
-                  required
-                  value={manualTitle}
-                  onChange={(e) => setManualTitle(e.target.value)}
-                  placeholder="Ex: Topo de Bolo Especial, Caixinhas Milk, Tags Extras..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-creme-dark text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-grafite mb-1">Quantidade</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={manualQty}
-                    onChange={(e) => setManualQty(Number(e.target.value))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-creme-dark text-xs font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-grafite mb-1">Responsável</label>
-                  <input
-                    type="text"
-                    value={manualResponsible}
-                    onChange={(e) => setManualResponsible(e.target.value)}
-                    placeholder="Lívia"
-                    className="w-full px-3.5 py-2 rounded-xl border border-creme-dark text-xs font-bold"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-grafite mb-1">Tipo de Papel</label>
-                <input
-                  type="text"
-                  value={manualPaper}
-                  onChange={(e) => setManualPaper(e.target.value)}
-                  placeholder="Offset 180g, Color Plus 180g, Lamicote..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-creme-dark text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-grafite mb-1">O que precisa ser feito (Instruções)</label>
-                <textarea
-                  rows={3}
-                  value={manualNotes}
-                  onChange={(e) => setManualNotes(e.target.value)}
-                  placeholder="Instruções de corte, cores, camadas, acabamentos..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-creme-dark text-xs"
-                />
-              </div>
-
-              <div className="flex items-center justify-end space-x-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setManualModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-creme-dark text-xs font-semibold hover:bg-creme"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-lavanda text-white text-xs font-semibold hover:bg-lavanda-dark"
-                >
-                  Criar Demanda
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Lightbox / Zoom Modal for Cake Model Photo */}
+      {/* Modal: Zoom da Foto do Modelo */}
       {zoomedImage && (
         <div
-          className="fixed inset-0 z-60 bg-grafite/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in"
           onClick={() => setZoomedImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md cursor-pointer animate-fade-in"
         >
-          <div
-            className="relative max-w-4xl max-h-[90vh] bg-transparent flex flex-col items-center"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="relative max-w-3xl max-h-[90vh] bg-transparent" onClick={(e) => e.stopPropagation()}>
             <img
               src={zoomedImage}
-              alt="Modelo do Bolo Ampliado"
-              className="max-w-full max-h-[82vh] object-contain rounded-2xl shadow-2xl border-2 border-white/20"
+              alt="Foto do Modelo do Bolo Ampliada"
+              className="max-h-[85vh] w-auto rounded-3xl shadow-2xl object-contain border border-white/20"
             />
-            <div className="mt-3 flex items-center space-x-3">
-              <a
-                href={zoomedImage}
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2 rounded-xl bg-white/20 text-white text-xs font-semibold hover:bg-white/30 backdrop-blur-sm flex items-center space-x-1.5 transition-all"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Abrir em Nova Aba</span>
-              </a>
-              <button
-                onClick={() => setZoomedImage(null)}
-                className="px-4 py-2 rounded-xl bg-lavanda text-white text-xs font-semibold hover:bg-lavanda-dark transition-all shadow-md"
-              >
-                Fechar Visualização
-              </button>
-            </div>
+            <button
+              onClick={() => setZoomedImage(null)}
+              className="absolute top-3 right-3 p-2 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
         </div>
       )}

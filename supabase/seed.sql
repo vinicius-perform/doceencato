@@ -19,27 +19,34 @@ INSERT INTO public.settings (
     '{"papelaria_horas_antes": 24, "preparo_massa_horas_antes": 48}'::jsonb
 ) ON CONFLICT DO NOTHING;
 
--- 2. Initial Product Catalog (Incluindo os 13 doces solicitados)
+-- 2. Initial Product Catalog (Incluindo os 13 doces solicitados com preços atualizados)
 INSERT INTO public.products (id, name, category, sector, unit, price, cost, description, is_active) VALUES
-('11111111-1111-1111-1111-000000000001', 'Pirulitos', 'Doces Personalizados', 'confeitaria', 'unidade', 7.50, 2.50, 'Pirulito de chocolate com personalização do tema.', true),
-('11111111-1111-1111-1111-000000000002', 'Cupcake Simples', 'Doces Personalizados', 'confeitaria', 'unidade', 8.50, 3.20, 'Cupcake artesanal decorado com chantininho ou pasta americana.', true),
-('11111111-1111-1111-1111-000000000003', 'Cupcake 3D', 'Doces Personalizados', 'confeitaria', 'unidade', 14.00, 5.00, 'Cupcake com modelagem tridimensional em pasta americana.', true),
-('11111111-1111-1111-1111-000000000004', 'Trufas Simples M', 'Doces Personalizados', 'confeitaria', 'unidade', 5.50, 1.80, 'Trufa média de chocolate nobre com acabamento temático.', true),
-('11111111-1111-1111-1111-000000000005', 'Trufas M 3D', 'Doces Personalizados', 'confeitaria', 'unidade', 11.00, 3.80, 'Trufa média com personagem ou elemento 3D moldado.', true),
-('11111111-1111-1111-1111-000000000006', 'Cone Trufado', 'Doces Personalizados', 'confeitaria', 'unidade', 9.00, 3.50, 'Casquinha crocante banhada no chocolate com recheio cremoso.', true),
-('11111111-1111-1111-1111-000000000007', 'Cone Trufado 3D', 'Doces Personalizados', 'confeitaria', 'unidade', 15.00, 5.50, 'Cone trufado com aplique e modelagem 3D.', true),
-('11111111-1111-1111-1111-000000000008', 'Bolo no Palito P', 'Doces Personalizados', 'confeitaria', 'unidade', 10.00, 3.50, 'Picolé de brownie ou pão de mel tamanho P decorado.', true),
-('11111111-1111-1111-1111-000000000009', 'Bolo no Palito G', 'Doces Personalizados', 'confeitaria', 'unidade', 14.00, 4.80, 'Picolé de brownie ou pão de mel tamanho G decorado.', true),
-('11111111-1111-1111-1111-000000000010', 'Maçã', 'Doces Personalizados', 'confeitaria', 'unidade', 13.00, 4.50, 'Maçã selecionada banhada em chocolate e decorada no tema.', true),
-('11111111-1111-1111-1111-000000000011', 'Porta-Retrato', 'Doces Personalizados', 'confeitaria', 'unidade', 16.00, 6.00, 'Moldura em chocolate nobre com foto ou aplique de papel.', true),
-('11111111-1111-1111-1111-000000000012', 'Trufado', 'Doces Personalizados', 'confeitaria', 'unidade', 8.00, 2.80, 'Doce especial trufado artesanal com casquinha fina.', true),
-('11111111-1111-1111-1111-000000000013', 'Trufa Quadrada', 'Doces Personalizados', 'confeitaria', 'unidade', 6.50, 2.20, 'Trufa geométrica recheada e decorada.', true),
+('11111111-1111-1111-1111-000000000001', 'Pirulitos', 'Doces Personalizados', 'confeitaria', 'unidade', 11.00, 2.50, 'Pirulito de chocolate com personalização do tema.', true),
+('11111111-1111-1111-1111-000000000002', 'Cupcake Simples', 'Doces Personalizados', 'confeitaria', 'unidade', 12.00, 3.20, 'Cupcake artesanal decorado com chantininho ou pasta americana.', true),
+('11111111-1111-1111-1111-000000000003', 'Cupcake 3D', 'Doces Personalizados', 'confeitaria', 'unidade', 15.00, 5.00, 'Cupcake com modelagem tridimensional em pasta americana.', true),
+('11111111-1111-1111-1111-000000000004', 'Trufas Simples M', 'Doces Personalizados', 'confeitaria', 'unidade', 7.50, 1.80, 'Trufa média de chocolate nobre com acabamento temático.', true),
+('11111111-1111-1111-1111-000000000005', 'Trufas M 3D', 'Doces Personalizados', 'confeitaria', 'unidade', 15.00, 3.80, 'Trufa média com personagem ou elemento 3D moldado.', true),
+('11111111-1111-1111-1111-000000000006', 'Cone Trufado', 'Doces Personalizados', 'confeitaria', 'unidade', 15.00, 3.50, 'Casquinha crocante banhada no chocolate com recheio cremoso.', true),
+('11111111-1111-1111-1111-000000000007', 'Cone Trufado 3D', 'Doces Personalizados', 'confeitaria', 'unidade', 18.00, 5.50, 'Cone trufado com aplique e modelagem 3D.', true),
+('11111111-1111-1111-1111-000000000008', 'Bolo no Palito P', 'Doces Personalizados', 'confeitaria', 'unidade', 11.00, 3.50, 'Picolé de brownie ou pão de mel tamanho P decorado.', true),
+('11111111-1111-1111-1111-000000000009', 'Bolo no Palito G', 'Doces Personalizados', 'confeitaria', 'unidade', 13.00, 4.80, 'Picolé de brownie ou pão de mel tamanho G decorado.', true),
+('11111111-1111-1111-1111-000000000010', 'Maçã', 'Doces Personalizados', 'confeitaria', 'unidade', 15.00, 4.50, 'Maçã selecionada banhada em chocolate e decorada no tema.', true),
+('11111111-1111-1111-1111-000000000011', 'Porta-Retrato', 'Doces Personalizados', 'confeitaria', 'unidade', 15.00, 6.00, 'Moldura em chocolate nobre com foto ou aplique de papel.', true),
+('11111111-1111-1111-1111-000000000012', 'Trufado', 'Doces Personalizados', 'confeitaria', 'unidade', 9.00, 2.80, 'Doce especial trufado artesanal com casquinha fina.', true),
+('11111111-1111-1111-1111-000000000013', 'Trufa Quadrada', 'Doces Personalizados', 'confeitaria', 'unidade', 9.00, 2.20, 'Trufa geométrica recheada e decorada.', true),
 ('11111111-1111-1111-1111-000000000014', 'Topo de Bolo em Camadas (Papelaria)', 'Papelaria Personalizada', 'papelaria', 'unidade', 45.00, 12.00, 'Topo multicamadas em papel Color Plus, lamicote e offset.', true),
 ('11111111-1111-1111-1111-000000000015', 'Saia de Cupcake', 'Papelaria Personalizada', 'papelaria', 'unidade', 2.00, 0.50, 'Saia personalizada para acabamento de cupcake.', true),
 ('11111111-1111-1111-1111-000000000016', 'Aplique para Cone', 'Papelaria Personalizada', 'papelaria', 'unidade', 2.50, 0.60, 'Aplique frontal temático em camadas.', true),
 ('11111111-1111-1111-1111-000000000017', 'Tag com Fita / Laço', 'Papelaria Personalizada', 'papelaria', 'unidade', 1.50, 0.40, 'Tag personalizada com laço de cetim.', true),
 ('11111111-1111-1111-1111-000000000018', 'Caixinha Milk / Pirâmide', 'Papelaria Personalizada', 'papelaria', 'unidade', 6.00, 1.80, 'Caixa temática recortada e montada.', true)
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    price = EXCLUDED.price,
+    name = EXCLUDED.name,
+    category = EXCLUDED.category,
+    sector = EXCLUDED.sector,
+    unit = EXCLUDED.unit,
+    cost = EXCLUDED.cost,
+    description = EXCLUDED.description;
 
 -- 3. Product Dependencies (Auto-generation for Paperwork)
 INSERT INTO public.product_paperwork_dependencies (product_id, element_name, quantity_multiplier, paper_type, dimensions, notes) VALUES

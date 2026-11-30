@@ -12,6 +12,7 @@ import { WeeklyProductionSummaryView } from './components/production/WeeklyProdu
 import { DeliveriesView } from './components/logistics/DeliveriesView';
 import { CatalogView } from './components/catalog/CatalogView';
 import { FinanceView } from './components/finance/FinanceView';
+import { MaterialExpensesView } from './components/materials/MaterialExpensesView';
 import { CommunicationView } from './components/communication/CommunicationView';
 import { TrashArchiveView } from './components/trash/TrashArchiveView';
 import { SettingsView } from './components/settings/SettingsView';
@@ -211,6 +212,12 @@ const MainAppContent: React.FC = () => {
 
           {activeTab === 'financeiro' && (
             <FinanceView />
+          )}
+
+          {activeTab === 'materiais_gastos' && (
+            <MaterialExpensesView
+              currentUser={profile}
+            />
           )}
 
           {activeTab === 'comunicacao' && (

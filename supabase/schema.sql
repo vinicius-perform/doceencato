@@ -260,12 +260,14 @@ CREATE TABLE IF NOT EXISTS public.order_items (
     created_at TIMESTAMPTZ DEFAULT TIMEZONE('America/Fortaleza', NOW())
 );
 
--- 13. PAPERWORK DEMANDS (Stationery Panel & Kanban)
+-- 13. PAPERWORK DEMANDS (Stationery Panel & Agenda)
 CREATE TABLE IF NOT EXISTS public.paperwork_demands (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    order_id UUID NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
+    order_id UUID REFERENCES public.orders(id) ON DELETE CASCADE,
     cake_id UUID REFERENCES public.cakes(id) ON DELETE CASCADE,
     order_item_id UUID REFERENCES public.order_items(id) ON DELETE CASCADE,
+    standalone_client TEXT,
+    standalone_theme TEXT,
     title TEXT NOT NULL,
     element_type TEXT NOT NULL,
     quantity INT NOT NULL DEFAULT 1,
@@ -276,6 +278,8 @@ CREATE TABLE IF NOT EXISTS public.paperwork_demands (
     colors TEXT,
     notes TEXT,
     art_urls TEXT[] DEFAULT '{}',
+    cake_info JSONB DEFAULT '{}'::jsonb,
+    checklist JSONB DEFAULT '[]'::jsonb,
     internal_deadline TIMESTAMPTZ,
     delivery_to_kitchen_time TIME,
     event_date DATE,
@@ -384,6 +388,24 @@ CREATE TABLE IF NOT EXISTS public.expenses (
     created_by UUID REFERENCES public.profiles(id),
     created_at TIMESTAMPTZ DEFAULT TIMEZONE('America/Fortaleza', NOW())
 );
+
+-- 19.1 MATERIAL EXPENSES (Controle de Materiais Gastos - Confeitaria e Papelaria)
+CREATE TABLE IF NOT EXISTS public.material_expenses (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    sector VARCHAR(30) NOT NULL CHECK (sector IN ('confeitaria', 'papelaria')),
+    material_name TEXT NOT NULL,
+    quantity NUMERIC(10, 2) NOT NULL DEFAULT 1.00,
+    unit VARCHAR(50) NOT NULL DEFAULT 'un',
+    unit_price NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    total_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    expense_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    notes TEXT,
+    created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT TIMEZONE('America/Fortaleza', NOW()),
+    updated_at TIMESTAMPTZ DEFAULT TIMEZONE('America/Fortaleza', NOW())
+);
+CREATE INDEX IF NOT EXISTS idx_material_expenses_sector ON public.material_expenses(sector);
+CREATE INDEX IF NOT EXISTS idx_material_expenses_date ON public.material_expenses(expense_date);
 
 -- 20. AUDIT / ACTIVITY LOG
 CREATE TABLE IF NOT EXISTS public.activity_logs (
@@ -550,6 +572,7 @@ ALTER TABLE public.production_tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.order_payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.expenses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.material_expenses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.activity_logs ENABLE ROW LEVEL SECURITY;
 
 -- Helper function to get current user role
@@ -727,3 +750,36 @@ CREATE POLICY "Activity logs insertable by authenticated"
     ON public.activity_logs FOR INSERT
     TO authenticated
     WITH CHECK (true);
+
+-- Material Expenses policies
+CREATE POLICY "Material expenses viewable by authorized role"
+    ON public.material_expenses FOR SELECT
+    TO authenticated
+    USING (
+        public.get_current_role() = 'admin' OR
+        (public.get_current_role() = 'papelaria' AND sector = 'papelaria')
+    );
+
+CREATE POLICY "Material expenses insertable by authorized role"
+    ON public.material_expenses FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        public.get_current_role() = 'admin' OR
+        (public.get_current_role() = 'papelaria' AND sector = 'papelaria')
+    );
+
+CREATE POLICY "Material expenses updatable by authorized role"
+    ON public.material_expenses FOR UPDATE
+    TO authenticated
+    USING (
+        public.get_current_role() = 'admin' OR
+        (public.get_current_role() = 'papelaria' AND sector = 'papelaria')
+    );
+
+CREATE POLICY "Material expenses deletable by authorized role"
+    ON public.material_expenses FOR DELETE
+    TO authenticated
+    USING (
+        public.get_current_role() = 'admin' OR
+        (public.get_current_role() = 'papelaria' AND sector = 'papelaria')
+    );

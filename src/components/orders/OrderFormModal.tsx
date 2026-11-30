@@ -54,19 +54,19 @@ const DEFAULT_CAKE_CHECKLIST = [
 ];
 
 export const STANDARD_SWEETS_PRESET = [
-  { id: 'pirulitos', name: 'Pirulitos', category: 'Doces Personalizados', defaultPrice: 7.50, unit: 'un' },
-  { id: 'cupcake_simples', name: 'Cupcake Simples', category: 'Doces Personalizados', defaultPrice: 8.50, unit: 'un' },
-  { id: 'cupcake_3d', name: 'Cupcake 3D', category: 'Doces Personalizados', defaultPrice: 14.00, unit: 'un' },
-  { id: 'trufas_simples_m', name: 'Trufas Simples M', category: 'Doces Personalizados', defaultPrice: 5.50, unit: 'un' },
-  { id: 'trufas_m_3d', name: 'Trufas M 3D', category: 'Doces Personalizados', defaultPrice: 11.00, unit: 'un' },
-  { id: 'cone_trufado', name: 'Cone Trufado', category: 'Doces Personalizados', defaultPrice: 9.00, unit: 'un' },
-  { id: 'cone_trufado_3d', name: 'Cone Trufado 3D', category: 'Doces Personalizados', defaultPrice: 15.00, unit: 'un' },
-  { id: 'bolo_palito_p', name: 'Bolo no Palito P', category: 'Doces Personalizados', defaultPrice: 10.00, unit: 'un' },
-  { id: 'bolo_palito_g', name: 'Bolo no Palito G', category: 'Doces Personalizados', defaultPrice: 14.00, unit: 'un' },
-  { id: 'maca', name: 'Maçã', category: 'Doces Personalizados', defaultPrice: 13.00, unit: 'un' },
-  { id: 'porta_retrato', name: 'Porta-Retrato', category: 'Doces Personalizados', defaultPrice: 16.00, unit: 'un' },
-  { id: 'trufado', name: 'Trufado', category: 'Doces Personalizados', defaultPrice: 8.00, unit: 'un' },
-  { id: 'trufa_quadrada', name: 'Trufa Quadrada', category: 'Doces Personalizados', defaultPrice: 6.50, unit: 'un' },
+  { id: 'pirulitos', name: 'Pirulitos', category: 'Doces Personalizados', defaultPrice: 11.00, unit: 'un' },
+  { id: 'cupcake_simples', name: 'Cupcake Simples', category: 'Doces Personalizados', defaultPrice: 12.00, unit: 'un' },
+  { id: 'cupcake_3d', name: 'Cupcake 3D', category: 'Doces Personalizados', defaultPrice: 15.00, unit: 'un' },
+  { id: 'trufas_simples_m', name: 'Trufas Simples M', category: 'Doces Personalizados', defaultPrice: 7.50, unit: 'un' },
+  { id: 'trufas_m_3d', name: 'Trufas M 3D', category: 'Doces Personalizados', defaultPrice: 15.00, unit: 'un' },
+  { id: 'cone_trufado', name: 'Cone Trufado', category: 'Doces Personalizados', defaultPrice: 15.00, unit: 'un' },
+  { id: 'cone_trufado_3d', name: 'Cone Trufado 3D', category: 'Doces Personalizados', defaultPrice: 18.00, unit: 'un' },
+  { id: 'bolo_palito_p', name: 'Bolo no Palito P', category: 'Doces Personalizados', defaultPrice: 11.00, unit: 'un' },
+  { id: 'bolo_palito_g', name: 'Bolo no Palito G', category: 'Doces Personalizados', defaultPrice: 13.00, unit: 'un' },
+  { id: 'maca', name: 'Maçã', category: 'Doces Personalizados', defaultPrice: 15.00, unit: 'un' },
+  { id: 'porta_retrato', name: 'Porta-Retrato', category: 'Doces Personalizados', defaultPrice: 15.00, unit: 'un' },
+  { id: 'trufado', name: 'Trufado', category: 'Doces Personalizados', defaultPrice: 9.00, unit: 'un' },
+  { id: 'trufa_quadrada', name: 'Trufa Quadrada', category: 'Doces Personalizados', defaultPrice: 9.00, unit: 'un' },
 ];
 
 export const OrderFormModal: React.FC<OrderFormModalProps> = ({

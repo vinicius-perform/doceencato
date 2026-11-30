@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Settings,
   Archive,
+  TrendingDown,
 } from 'lucide-react';
 import { TabKey } from './Sidebar';
 import { useAuth } from '../../contexts/AuthContext';
@@ -37,6 +38,7 @@ export const BottomBar: React.FC<BottomBarProps> = ({ activeTab, onSelectTab, on
   ];
 
   const moreItems: { id: TabKey; label: string; icon: React.ElementType; allowedRoles?: string[] }[] = [
+    { id: 'materiais_gastos', label: 'Materiais Gastos', icon: TrendingDown },
     { id: 'separacao', label: 'Separação de Kits', icon: PackageCheck },
     { id: 'producao_semanal', label: 'Produção Semanal', icon: Calculator },
     { id: 'entregas', label: 'Entregas & Saídas', icon: Truck },

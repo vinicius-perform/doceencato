@@ -13,6 +13,7 @@ import {
   Settings,
   PlusCircle,
   Archive,
+  TrendingDown,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -27,6 +28,7 @@ export type TabKey =
   | 'entregas'
   | 'catalogo'
   | 'financeiro'
+  | 'materiais_gastos'
   | 'comunicacao'
   | 'lixeira'
   | 'configuracoes';
@@ -43,13 +45,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, onNewO
   const menuItems: { id: TabKey; label: string; icon: React.ElementType; allowedRoles?: string[]; badge?: string }[] = [
     { id: 'dashboard', label: 'Painel Geral', icon: LayoutDashboard },
     { id: 'agenda', label: 'Agenda Semanal', icon: CalendarDays, badge: 'Prioritário' },
-    { id: 'papelaria', label: 'Painel Papelaria', icon: Palette, badge: 'Kanban' },
+    { id: 'papelaria', label: 'Agenda Papelaria', icon: Palette, badge: 'Produção' },
     { id: 'pedidos', label: 'Encomendas', icon: ShoppingBag },
     { id: 'separacao', label: 'Separação de Kits', icon: PackageCheck },
     { id: 'producao_semanal', label: 'Produção Semanal', icon: Calculator },
     { id: 'entregas', label: 'Entregas & Saídas', icon: Truck },
     { id: 'catalogo', label: 'Catálogo & Kits', icon: BookOpen },
     { id: 'financeiro', label: 'Financeiro', icon: DollarSign, allowedRoles: ['admin', 'confeitaria'] },
+    { id: 'materiais_gastos', label: 'Materiais Gastos', icon: TrendingDown, badge: 'Insumos' },
     { id: 'comunicacao', label: 'Mural & Tarefas', icon: MessageSquare },
     { id: 'lixeira', label: 'Lixeira / Arquivo', icon: Archive, allowedRoles: ['admin'] },
     { id: 'configuracoes', label: 'Configurações', icon: Settings },

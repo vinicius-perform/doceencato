@@ -36,161 +36,44 @@ export interface OrderPayload {
   items?: Partial<OrderItem>[];
 }
 
-// Initial realistic order for development testing prior to Supabase connection
+// Clean storage key for local offline/dev orders (NO MOCKS)
 const DEV_STORAGE_KEY = 'doce_encanto_dev_orders';
+
+// Purge any mock orders from previous runs
+try {
+  const existing = localStorage.getItem(DEV_STORAGE_KEY);
+  if (existing && (existing.includes('ord-1001') || existing.includes('Mariana Silveira'))) {
+    const parsed = JSON.parse(existing);
+    if (Array.isArray(parsed)) {
+      const sanitized = parsed.filter((o: any) => o.id !== 'ord-1001' && o.customer_name !== 'Mariana Silveira');
+      localStorage.setItem(DEV_STORAGE_KEY, JSON.stringify(sanitized));
+    }
+  }
+} catch {
+  // ignore
+}
 
 function getInitialDevOrders(): Order[] {
   const stored = localStorage.getItem(DEV_STORAGE_KEY);
   if (stored) {
     try {
-      if (stored.includes('1535141192574')) {
-        const fixed = stored.replaceAll(
-          'https://images.unsplash.com/photo-1535141192574-5d4897c13136?auto=format&fit=crop&q=80&w=800',
-          'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80'
+      const parsed = JSON.parse(stored);
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (o) => o.id !== 'ord-1001' && o.customer_name !== 'Mariana Silveira'
         );
-        localStorage.setItem(DEV_STORAGE_KEY, fixed);
-        return JSON.parse(fixed);
       }
-      return JSON.parse(stored);
     } catch {
       // ignore
     }
   }
 
-  const initial: Order[] = [
-    {
-      id: 'ord-1001',
-      order_number: '1001',
-      customer_name: 'Mariana Silveira',
-      customer_phone: '(11) 98765-4321',
-      birthday_person: 'Clara',
-      age: 5,
-      event_type: 'Aniversário Infantil',
-      theme: 'Jardim Encantado das Borboletas',
-      colors: 'Rosé, Lavanda e Toques Dourados',
-      event_date: new Date().toISOString().split('T')[0],
-      event_time: '16:00',
-      pickup_date: new Date().toISOString().split('T')[0],
-      pickup_time: '14:30',
-      modality: 'retirada',
-      assigned_to: 'Ana Paula (Confeiteira)',
-      sectors: 'ambos',
-      general_notes: 'Cliente pediu para caprichar nas borboletas vazadas do topo e nas trufas 3D. Embalagem com fita rosé.',
-      priority: 'normal',
-      status: 'em_producao',
-      total_amount: 580.0,
-      discount_amount: 0,
-      delivery_fee: 0,
-      version: 1,
-      is_archived: false,
-      cakes: [
-        {
-          id: 'cake-1',
-          order_id: 'ord-1001',
-          cake_type: 'Bolo Decorado em Chantininho',
-          weight_kg: 3.5,
-          quantity: 1,
-          tier_count: 2,
-          shape: 'Redondo 20cm + 15cm',
-          batter: 'Massa Chiffon de Baunilha',
-          fillings: 'Brigadeiro Branco com Geleia Artesanal de Frutas Vermelhas',
-          frosting: 'Chantininho Rosé Suave com Quinas Imperfeitas Douradas',
-          chantininho: true,
-          pasta_americana: false,
-          colors: 'Rosé (#A66D85), Lavanda (#9277AF) e Dourado',
-          decoration: 'Bolo com efeito espatulado suave, borboletas em camadas e flores delicadas',
-          name_and_age: 'Clara 5 Anos',
-          cake_topper: true,
-          topper_notes: 'Topo em camadas com borboletas 3D, nome Clara em dourado e silhueta floral',
-          reference_images: [
-            'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&q=80&w=800'
-          ],
-          special_notes: 'Cuidado com a estrutura do segundo andar; usar banquinhos de suporte reforçados.',
-          unit_price: 280.0,
-          checklist: [
-            { id: 'compra', title: 'Compra de ingredientes', done: true },
-            { id: 'massa', title: 'Preparo da massa', done: true },
-            { id: 'recheios', title: 'Preparo dos recheios', done: true },
-            { id: 'montagem', title: 'Montagem', done: true },
-            { id: 'blindagem', title: 'Blindagem', done: true },
-            { id: 'cobertura', title: 'Cobertura', done: false },
-            { id: 'decoracao', title: 'Decoração', done: false },
-            { id: 'topo', title: 'Aplicação do topo', done: false },
-            { id: 'conferencia', title: 'Conferência', done: false },
-            { id: 'embalagem', title: 'Embalagem', done: false },
-          ]
-        }
-      ],
-      items: [
-        { id: 'item-1', order_id: 'ord-1001', item_name: 'Pirulitos', category: 'Doces Personalizados', sector: 'confeitaria', quantity: 10, unit_price: 8.5, cost: 3.0, produced_quantity: 10, separated_quantity: 10, notes: 'Com laço de fita rosé' },
-        { id: 'item-2', order_id: 'ord-1001', item_name: 'Cupcake Simples', category: 'Doces Personalizados', sector: 'confeitaria', quantity: 10, unit_price: 9.0, cost: 3.5, produced_quantity: 10, separated_quantity: 0, notes: 'Recheio de doce de leite' },
-        { id: 'item-3', order_id: 'ord-1001', item_name: 'Cupcake 3D', category: 'Doces Personalizados', sector: 'confeitaria', quantity: 10, unit_price: 14.0, cost: 5.0, produced_quantity: 5, separated_quantity: 0, notes: 'Com flor e borboleta modelada' },
-        { id: 'item-4', order_id: 'ord-1001', item_name: 'Trufas Simples M', category: 'Doces Tradicionais', sector: 'confeitaria', quantity: 10, unit_price: 6.0, cost: 2.0, produced_quantity: 10, separated_quantity: 10, notes: 'Chocolate meio amargo' },
-        { id: 'item-5', order_id: 'ord-1001', item_name: 'Trufas M 3D', category: 'Doces Personalizados', sector: 'confeitaria', quantity: 10, unit_price: 11.0, cost: 4.0, produced_quantity: 0, separated_quantity: 0, notes: 'Tema borboletas' },
-        { id: 'item-6', order_id: 'ord-1001', item_name: 'Cone Trufado', category: 'Doces Personalizados', sector: 'confeitaria', quantity: 10, unit_price: 10.0, cost: 4.0, produced_quantity: 10, separated_quantity: 0, notes: 'Cone crocante banhado' },
-        { id: 'item-7', order_id: 'ord-1001', item_name: 'Cone Trufado 3D', category: 'Doces Personalizados', sector: 'confeitaria', quantity: 10, unit_price: 15.0, cost: 5.5, produced_quantity: 0, separated_quantity: 0, notes: 'Modelagem jardim' },
-        { id: 'item-8', order_id: 'ord-1001', item_name: 'Bolo no Palito P', category: 'Doces Personalizados', sector: 'confeitaria', quantity: 10, unit_price: 9.5, cost: 3.5, produced_quantity: 0, separated_quantity: 0, notes: 'Banhado em chocolate branco' },
-        { id: 'item-9', order_id: 'ord-1001', item_name: 'Bolo no Palito G', category: 'Doces Personalizados', sector: 'confeitaria', quantity: 10, unit_price: 12.0, cost: 4.5, produced_quantity: 0, separated_quantity: 0, notes: 'Personalizado tema' },
-        { id: 'item-10', order_id: 'ord-1001', item_name: 'Maçã', category: 'Doces Personalizados', sector: 'confeitaria', quantity: 10, unit_price: 13.0, cost: 5.0, produced_quantity: 0, separated_quantity: 0, notes: 'Chocolate belga rosé' },
-        { id: 'item-11', order_id: 'ord-1001', item_name: 'Porta-Retrato', category: 'Doces Personalizados', sector: 'confeitaria', quantity: 10, unit_price: 16.0, cost: 6.0, produced_quantity: 0, separated_quantity: 0, notes: 'Com nome Clara em relevo' },
-        { id: 'item-12', order_id: 'ord-1001', item_name: 'Trufado', category: 'Doces Tradicionais', sector: 'confeitaria', quantity: 10, unit_price: 7.0, cost: 2.5, produced_quantity: 10, separated_quantity: 10, notes: 'Ninho com Nutella' },
-        { id: 'item-13', order_id: 'ord-1001', item_name: 'Trufa Quadrada', category: 'Doces Personalizados', sector: 'confeitaria', quantity: 10, unit_price: 10.5, cost: 4.0, produced_quantity: 0, separated_quantity: 0, notes: 'Com aplique floral' },
-      ],
-      paperwork_demands: [
-        {
-          id: 'dem-1',
-          order_id: 'ord-1001',
-          title: 'Topo de Bolo em Camadas — Clara 5 Anos (Lívia)',
-          element_type: 'topo_bolo',
-          quantity: 1,
-          produced_quantity: 1,
-          separated_quantity: 1,
-          paper_type: 'Color Plus 180g + Lamicote Dourado 250g',
-          dimensions: 'Aprox. 18cm de largura',
-          delivery_to_kitchen_time: '12:00',
-          priority: 'normal',
-          status: 'pronto_envio',
-          assigned_to: 'Lívia',
-          notes: 'Fazer topo em 3 camadas com borboletas 3D vazadas e nome Clara em lamicote dourado. Cores rosé e lavanda para combinar perfeitamente com o modelo do bolo.',
-          art_urls: [
-            'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80'
-          ],
-          cake_info: {
-            cake_type: 'Bolo Decorado em Chantininho',
-            weight_kg: 3.5,
-            tier_count: 2,
-            shape: 'Redondo 20cm + 15cm',
-            frosting: 'Chantininho Rosé',
-            name_and_age: 'Clara 5 Anos',
-            model_photo: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80',
-            instructions: 'Fazer topo em 3 camadas com borboletas 3D vazadas e nome Clara em lamicote dourado. Cores rosé e lavanda para combinar perfeitamente com o modelo do bolo.'
-          }
-        },
-        {
-          id: 'dem-2',
-          order_id: 'ord-1001',
-          title: 'Saias e Apliques para Cupcakes e Cones',
-          element_type: 'apliques',
-          quantity: 20,
-          produced_quantity: 20,
-          separated_quantity: 20,
-          paper_type: 'Offset 180g impresso e laminado',
-          delivery_to_kitchen_time: '12:00',
-          priority: 'normal',
-          status: 'kit_separado',
-          assigned_to: 'Lívia',
-          notes: '10 saias de cupcake + 10 apliques de borboleta para cones'
-        }
-      ]
-    }
-  ];
-
-  localStorage.setItem(DEV_STORAGE_KEY, JSON.stringify(initial));
-  return initial;
+  return [];
 }
 
 function saveDevOrders(orders: Order[]) {
-  localStorage.setItem(DEV_STORAGE_KEY, JSON.stringify(orders));
+  const clean = orders.filter((o) => o.id !== 'ord-1001' && o.customer_name !== 'Mariana Silveira');
+  localStorage.setItem(DEV_STORAGE_KEY, JSON.stringify(clean));
 }
 
 export const orderService = {
@@ -878,6 +761,63 @@ export const orderService = {
         .eq('id', orderId);
 
       if (error) return { success: false, error: error.message };
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  },
+
+  // Delete order (either soft delete to trash or hard delete permanently)
+  async deleteOrder(
+    orderId: string,
+    hardDelete: boolean = false,
+    userProfile?: { id: string; name: string }
+  ): Promise<{ success: boolean; error?: string }> {
+    if (!isSupabaseConfigured) {
+      let orders = getInitialDevOrders();
+      if (hardDelete) {
+        orders = orders.filter((o) => o.id !== orderId);
+      } else {
+        const ord = orders.find((o) => o.id === orderId);
+        if (ord) {
+          ord.is_archived = true;
+          ord.archived_at = new Date().toISOString();
+        }
+      }
+      saveDevOrders(orders);
+      return { success: true };
+    }
+
+    try {
+      if (hardDelete) {
+        await supabase.from('paperwork_demands').delete().eq('order_id', orderId);
+        await supabase.from('order_items').delete().eq('order_id', orderId);
+        await supabase.from('cakes').delete().eq('order_id', orderId);
+        await supabase.from('order_payments').delete().eq('order_id', orderId);
+        await supabase.from('order_messages').delete().eq('order_id', orderId);
+        const { error } = await supabase.from('orders').delete().eq('id', orderId);
+        if (error) return { success: false, error: error.message };
+      } else {
+        const { error } = await supabase
+          .from('orders')
+          .update({
+            is_archived: true,
+            archived_at: new Date().toISOString(),
+          })
+          .eq('id', orderId);
+        if (error) return { success: false, error: error.message };
+      }
+
+      if (userProfile) {
+        await logActivity({
+          order_id: orderId,
+          user_id: userProfile.id,
+          user_name: userProfile.name,
+          action: hardDelete ? 'EXCLUSAO_DEFINITIVA_PEDIDO' : 'ARQUIVAMENTO_PEDIDO',
+          details: hardDelete ? `Pedido ${orderId} excluído definitivamente` : `Pedido ${orderId} movido para a lixeira`,
+        });
+      }
+
       return { success: true };
     } catch (err: any) {
       return { success: false, error: err.message };
