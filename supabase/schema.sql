@@ -592,6 +592,11 @@ CREATE POLICY "Users can update their own profile"
     TO authenticated
     USING (auth.uid() = id);
 
+CREATE POLICY "Users can insert their own profile"
+    ON public.profiles FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = id);
+
 CREATE POLICY "Admins have full access to profiles"
     ON public.profiles FOR ALL
     TO authenticated
@@ -783,3 +788,9 @@ CREATE POLICY "Material expenses deletable by authorized role"
         public.get_current_role() = 'admin' OR
         (public.get_current_role() = 'papelaria' AND sector = 'papelaria')
     );
+
+-- 24. SCHEMA & TABLE GRANTS FOR SUPABASE ROLES
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO authenticated;

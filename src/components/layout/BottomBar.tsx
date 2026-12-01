@@ -30,10 +30,10 @@ export const BottomBar: React.FC<BottomBarProps> = ({ activeTab, onSelectTab, on
   const { role } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const primaryItems = [
+  const primaryItems: { id: TabKey; label: string; icon: React.ElementType; allowedRoles?: string[] }[] = [
     { id: 'dashboard' as TabKey, label: 'Início', icon: LayoutDashboard },
     { id: 'agenda' as TabKey, label: 'Agenda', icon: CalendarDays },
-    { id: 'papelaria' as TabKey, label: 'Papelaria', icon: Palette },
+    { id: 'papelaria' as TabKey, label: 'Papelaria', icon: Palette, allowedRoles: ['papelaria'] },
     { id: 'pedidos' as TabKey, label: 'Pedidos', icon: ShoppingBag },
   ];
 
@@ -55,6 +55,9 @@ export const BottomBar: React.FC<BottomBarProps> = ({ activeTab, onSelectTab, on
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-creme-dark px-2 py-1.5 shadow-dropdown select-none">
         <div className="flex items-center justify-around">
           {primaryItems.map((item) => {
+            if (item.allowedRoles && (!role || !item.allowedRoles.includes(role))) {
+              return null;
+            }
             const isActive = activeTab === item.id;
             const Icon = item.icon;
             return (
@@ -112,7 +115,7 @@ export const BottomBar: React.FC<BottomBarProps> = ({ activeTab, onSelectTab, on
 
             <div className="grid grid-cols-2 gap-3 py-4">
               {moreItems.map((item) => {
-                if (item.allowedRoles && role && !item.allowedRoles.includes(role)) {
+                if (item.allowedRoles && (!role || !item.allowedRoles.includes(role))) {
                   return null;
                 }
                 const Icon = item.icon;

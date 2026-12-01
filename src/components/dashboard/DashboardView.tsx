@@ -196,20 +196,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <span className="text-[10px] text-grafite-muted">{totalSweets} doces personalizados</span>
         </div>
 
-        {/* Demandas Papelaria */}
-        <div
-          onClick={() => onNavigateTab('papelaria')}
-          className="p-5 bg-white rounded-3xl border border-creme-dark shadow-soft hover:shadow-card transition-all cursor-pointer"
-        >
-          <div className="flex items-center justify-between text-xs text-verde mb-1">
-            <span className="font-bold">Demandas Papelaria</span>
-            <Palette className="w-4 h-4" />
+        {/* 4th Card: Papelaria (apenas perfil Papelaria) ou Finalizados (Confeitaria/Admin) */}
+        {currentUser?.role === 'papelaria' ? (
+          <div
+            onClick={() => onNavigateTab('papelaria')}
+            className="p-5 bg-white rounded-3xl border border-creme-dark shadow-soft hover:shadow-card transition-all cursor-pointer"
+          >
+            <div className="flex items-center justify-between text-xs text-verde mb-1">
+              <span className="font-bold">Demandas Papelaria</span>
+              <Palette className="w-4 h-4" />
+            </div>
+            <p className="font-serif text-3xl font-bold text-grafite">{demands.length}</p>
+            <span className="text-[10px] text-verde font-semibold">
+              {materialsWaitingReception} prontas para recebimento
+            </span>
           </div>
-          <p className="font-serif text-3xl font-bold text-grafite">{demands.length}</p>
-          <span className="text-[10px] text-verde font-semibold">
-            {materialsWaitingReception} prontas para recebimento
-          </span>
-        </div>
+        ) : (
+          <div
+            onClick={() => onNavigateTab('separacao')}
+            className="p-5 bg-white rounded-3xl border border-creme-dark shadow-soft hover:shadow-card transition-all cursor-pointer"
+          >
+            <div className="flex items-center justify-between text-xs text-verde mb-1">
+              <span className="font-bold">Finalizados</span>
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+            <p className="font-serif text-3xl font-bold text-grafite">{finishedOrders.length}</p>
+            <span className="text-[10px] text-verde font-semibold">
+              Prontos para separação / entrega
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Row 2: Próximas Entregas & Alertas */}

@@ -45,7 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, onNewO
   const menuItems: { id: TabKey; label: string; icon: React.ElementType; allowedRoles?: string[]; badge?: string }[] = [
     { id: 'dashboard', label: 'Painel Geral', icon: LayoutDashboard },
     { id: 'agenda', label: 'Agenda Semanal', icon: CalendarDays, badge: 'Prioritário' },
-    { id: 'papelaria', label: 'Agenda Papelaria', icon: Palette, badge: 'Produção' },
+    { id: 'papelaria', label: 'Agenda Papelaria', icon: Palette, allowedRoles: ['papelaria'], badge: 'Produção' },
     { id: 'pedidos', label: 'Encomendas', icon: ShoppingBag },
     { id: 'separacao', label: 'Separação de Kits', icon: PackageCheck },
     { id: 'producao_semanal', label: 'Produção Semanal', icon: Calculator },
@@ -75,7 +75,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, onNewO
       <nav className="flex-1 space-y-1">
         {menuItems.map((item) => {
           // Check role restrictions
-          if (item.allowedRoles && role && !item.allowedRoles.includes(role)) {
+          if (item.allowedRoles && (!role || !item.allowedRoles.includes(role))) {
             return null;
           }
 

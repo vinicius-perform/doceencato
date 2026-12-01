@@ -81,6 +81,13 @@ const MainAppContent: React.FC = () => {
     loadNotifications();
   }, [profile, syncTick]);
 
+  // Garante que a aba Agenda Papelaria seja acessível apenas para o perfil papelaria
+  useEffect(() => {
+    if (profile && profile.role !== 'papelaria' && activeTab === 'papelaria') {
+      setActiveTab('dashboard');
+    }
+  }, [profile, activeTab]);
+
   const handleInstallPwa = () => {
     if (deferredPrompt) {
       deferredPrompt.prompt();
@@ -175,7 +182,7 @@ const MainAppContent: React.FC = () => {
             />
           )}
 
-          {activeTab === 'papelaria' && (
+          {activeTab === 'papelaria' && profile?.role === 'papelaria' && (
             <StationeryKanbanView
               onOpenOrder={handleOpenOrder}
               currentUser={profile}

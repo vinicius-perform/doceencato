@@ -409,18 +409,7 @@ export const stationeryService = {
       const { data, error } = await supabase
         .from('paperwork_demands')
         .insert(payload)
-        .select(`
-          *,
-          order:orders (
-            order_number,
-            customer_name,
-            birthday_person,
-            age,
-            theme,
-            event_date,
-            reference_images
-          )
-        `)
+        .select('*')
         .single();
 
       if (error) {
@@ -491,18 +480,7 @@ export const stationeryService = {
           updated_at: new Date().toISOString(),
         })
         .eq('id', demandId)
-        .select(`
-          *,
-          order:orders (
-            order_number,
-            customer_name,
-            birthday_person,
-            age,
-            theme,
-            event_date,
-            reference_images
-          )
-        `)
+        .select('*')
         .single();
 
       if (error) return { success: false, error: error.message };
