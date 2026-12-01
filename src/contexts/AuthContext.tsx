@@ -3,72 +3,6 @@ import { User, Session } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { UserProfile, UserRole } from '../types';
 
-export interface InternalCredential {
-  email: string;
-  aliases: string[];
-  password: string;
-  full_name: string;
-  role: UserRole;
-  description: string;
-}
-
-export const INTERNAL_CREDENTIALS: InternalCredential[] = [
-  {
-    email: 'nathalia@doceencanto.com.br',
-    aliases: ['admin@doceencanto.com.br', 'confeitaria@doceencanto.com.br'],
-    password: '123456',
-    full_name: 'Nathalia Leite (Confeiteira & Admin)',
-    role: 'admin',
-    description: 'Acesso completo a todas as áreas: produção, bolos, comandas, financeiro, relatórios, catálogo e configurações',
-  },
-  {
-    email: 'livia@doceencanto.com.br',
-    aliases: ['papelaria@doceencanto.com.br'],
-    password: '123456',
-    full_name: 'Lívia (Papelaria & Topos)',
-    role: 'papelaria',
-    description: 'Acesso focado na produção de papelaria: Kanban exclusivo, topos 3D, fotos de referência do modelo do bolo, checklist de etapas e envio à cozinha',
-  },
-];
-
-export const DEMO_USERS: Record<string, UserProfile> = {
-  'nathalia@doceencanto.com.br': {
-    id: '00000000-0000-0000-0000-000000000001',
-    email: 'nathalia@doceencanto.com.br',
-    full_name: 'Nathalia Leite (Confeiteira & Admin)',
-    role: 'admin',
-    is_active: true,
-  },
-  'admin@doceencanto.com.br': {
-    id: '00000000-0000-0000-0000-000000000001',
-    email: 'admin@doceencanto.com.br',
-    full_name: 'Nathalia Leite (Confeiteira & Admin)',
-    role: 'admin',
-    is_active: true,
-  },
-  'confeitaria@doceencanto.com.br': {
-    id: '00000000-0000-0000-0000-000000000001',
-    email: 'confeitaria@doceencanto.com.br',
-    full_name: 'Nathalia Leite (Confeiteira & Admin)',
-    role: 'admin',
-    is_active: true,
-  },
-  'livia@doceencanto.com.br': {
-    id: '00000000-0000-0000-0000-000000000003',
-    email: 'livia@doceencanto.com.br',
-    full_name: 'Lívia (Papelaria & Topos)',
-    role: 'papelaria',
-    is_active: true,
-  },
-  'papelaria@doceencanto.com.br': {
-    id: '00000000-0000-0000-0000-000000000003',
-    email: 'papelaria@doceencanto.com.br',
-    full_name: 'Lívia (Papelaria & Topos)',
-    role: 'papelaria',
-    is_active: true,
-  },
-};
-
 interface AuthContextType {
   user: User | null;
   profile: UserProfile | null;
@@ -78,7 +12,6 @@ interface AuthContextType {
   isOnline: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
-  switchAccount: (roleOrEmail: string) => void;
   resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
   refreshProfile: () => Promise<void>;
   hasRole: (allowedRoles: UserRole[]) => boolean;
@@ -159,19 +92,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
-      // Check if there is a saved demo session in localStorage
+      // Check if there is a saved local session in localStorage
       try {
         const saved = localStorage.getItem('doce_encanto_active_user');
         if (saved) {
           const parsed = JSON.parse(saved) as UserProfile;
           setProfile(parsed);
           setUser({ id: parsed.id, email: parsed.email } as User);
-        } else {
-          // Default to Nathalia Leite (Confeiteira & Admin)
-          const defaultAdmin = DEMO_USERS['nathalia@doceencanto.com.br'];
-          setProfile(defaultAdmin);
-          setUser({ id: defaultAdmin.id, email: defaultAdmin.email } as User);
-          localStorage.setItem('doce_encanto_active_user', JSON.stringify(defaultAdmin));
         }
       } catch (e) {
         console.error(e);
@@ -222,16 +149,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, error: 'Por favor, informe sua senha de acesso.' };
     }
 
-    const matchedCred = INTERNAL_CREDENTIALS.find(
-      (c) => c.email.toLowerCase() === cleanEmail || c.aliases.map((a) => a.toLowerCase()).includes(cleanEmail)
-    );
-
-    // 1. Se Supabase estiver conectado na nuvem, autentica de verdade no Supabase Auth
+    // 1. Se Supabase estiver conectado na nuvem, autentica no Supabase Auth
     if (isSupabaseConfigured) {
-      const authEmail = matchedCred ? matchedCred.email : cleanEmail;
       try {
         const { data, error } = await supabase.auth.signInWithPassword({
-          email: authEmail,
+          email: cleanEmail,
           password,
         });
 
@@ -240,7 +162,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             success: false,
             error:
               error.message === 'Invalid login credentials'
-                ? 'E-mail ou senha inválidos no Supabase Auth.'
+                ? 'E-mail ou senha inválidos.'
                 : error.message,
           };
         }
@@ -257,23 +179,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
-    // 2. Modo offline/local sem Supabase configurado
-    if (matchedCred) {
-      const targetProfile: UserProfile = {
-        id: matchedCred.role === 'admin' ? '00000000-0000-0000-0000-000000000001' : '00000000-0000-0000-0000-000000000003',
-        email: matchedCred.email,
-        full_name: matchedCred.full_name,
-        role: matchedCred.role,
-        is_active: true,
-      };
-
-      setUser({ id: targetProfile.id, email: targetProfile.email } as User);
-      setProfile(targetProfile);
-      localStorage.setItem('doce_encanto_active_user', JSON.stringify(targetProfile));
-      return { success: true };
-    }
-
-    // 3. Fallback inteligente para e-mails personalizados apenas offline
+    // 2. Fallback apenas quando Supabase não está configurado (modo offline local)
     const isNathaliaOrAdmin =
       cleanEmail.includes('nathalia') ||
       cleanEmail.includes('leite') ||
@@ -304,47 +210,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProfile(targetProfile);
     localStorage.setItem('doce_encanto_active_user', JSON.stringify(targetProfile));
     return { success: true };
-  };
-
-  const switchAccount = async (roleOrEmail: string) => {
-    const clean = roleOrEmail.trim().toLowerCase();
-    const isPapelaria = clean === 'papelaria' || clean.includes('livia');
-    const targetEmail = isPapelaria ? 'livia@doceencanto.com.br' : 'nathalia@doceencanto.com.br';
-
-    if (isSupabaseConfigured) {
-      const cred = INTERNAL_CREDENTIALS.find((c) => c.email === targetEmail);
-      if (cred) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cred.email,
-          password: cred.password,
-        });
-        if (!error && data.user) {
-          setSession(data.session);
-          setUser(data.user);
-          await fetchProfile(data.user.id, data.user.email);
-          return;
-        }
-      }
-      // Se a senha no Supabase for diferente da padrão, sai para a tela de login
-      await logout();
-      return;
-    }
-
-    let targetProfile: UserProfile | undefined;
-
-    if (DEMO_USERS[clean]) {
-      targetProfile = DEMO_USERS[clean];
-    } else if (clean === 'admin' || clean === 'confeitaria' || clean.includes('nathalia')) {
-      targetProfile = DEMO_USERS['nathalia@doceencanto.com.br'];
-    } else if (isPapelaria) {
-      targetProfile = DEMO_USERS['livia@doceencanto.com.br'];
-    }
-
-    if (targetProfile) {
-      setUser({ id: targetProfile.id, email: targetProfile.email } as User);
-      setProfile(targetProfile);
-      localStorage.setItem('doce_encanto_active_user', JSON.stringify(targetProfile));
-    }
   };
 
   const logout = async () => {
@@ -407,7 +272,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isOnline,
         login,
         logout,
-        switchAccount,
         resetPassword,
         refreshProfile,
         hasRole,

@@ -31,7 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenPwaInstall,
   canInstallPwa,
 }) => {
-  const { profile, role, logout, switchAccount, isOnline } = useAuth();
+  const { profile, role, logout, isOnline } = useAuth();
   const { realtimeConnected, triggerSync } = useSync();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
@@ -179,46 +179,6 @@ export const Header: React.FC<HeaderProps> = ({
                       Perfil: {currentRoleBadge.label}
                     </span>
                     <span className="text-[10px] text-verde font-semibold">Conta Ativa</span>
-                  </div>
-                </div>
-
-                {/* Alternar entre contas da equipe */}
-                <div className="px-3 py-2 border-b border-creme-dark bg-creme-light/40">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-grafite-muted mb-1.5">
-                    Alternar Conta da Equipe:
-                  </p>
-                  <div className="space-y-1">
-                    <button
-                      onClick={() => {
-                        switchAccount('admin');
-                        setUserMenuOpen(false);
-                      }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between transition-colors ${
-                        role === 'admin' ? 'bg-rose text-white font-bold' : 'hover:bg-creme text-grafite'
-                      }`}
-                    >
-                      <div className="flex items-center space-x-1.5">
-                        <span>👑</span>
-                        <span>Nathalia Leite (Confeiteira & Admin)</span>
-                      </div>
-                      {role === 'admin' && <span className="text-[9px]">Ativo</span>}
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        switchAccount('papelaria');
-                        setUserMenuOpen(false);
-                      }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between transition-colors ${
-                        role === 'papelaria' ? 'bg-verde text-white font-bold' : 'hover:bg-creme text-grafite'
-                      }`}
-                    >
-                      <div className="flex items-center space-x-1.5">
-                        <span>🌸</span>
-                        <span>Lívia (Papelaria & Topos)</span>
-                      </div>
-                      {role === 'papelaria' && <span className="text-[9px]">Ativo</span>}
-                    </button>
                   </div>
                 </div>
 

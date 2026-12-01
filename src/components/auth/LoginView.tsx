@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, Mail, ArrowRight, Eye, EyeOff, CheckCircle2, AlertCircle, KeyRound } from 'lucide-react';
+import { Lock, Mail, ArrowRight, Eye, EyeOff, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { isSupabaseConfigured } from '../../lib/supabase';
 
@@ -52,18 +52,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onOpenSupabaseConfig }) =>
           text: res.error || 'Falha ao autenticar. Verifique seu e-mail e senha.',
         });
       }
-    }
-  };
-
-  const handleAutofillAndLogin = async (userEmail: string, userPass: string = '123456') => {
-    setEmail(userEmail);
-    setPassword(userPass);
-    setMessage(null);
-    setLoading(true);
-    const res = await login(userEmail, userPass);
-    setLoading(false);
-    if (!res.success) {
-      setMessage({ type: 'error', text: res.error || 'Erro ao autenticar.' });
     }
   };
 
@@ -136,7 +124,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onOpenSupabaseConfig }) =>
                 autoFocus
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="ex: nathalia@doceencanto.com.br ou livia@..."
+                placeholder="seu-email@exemplo.com"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-creme-dark bg-creme-light text-grafite text-xs font-medium focus:outline-none focus:border-rose focus:ring-1 focus:ring-rose transition-all"
               />
             </div>
@@ -204,73 +192,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onOpenSupabaseConfig }) =>
               </button>
             </div>
           )}
-
-          {/* Credenciais Internas Salvas no Código */}
-          <div className="mt-6 pt-4 border-t border-creme-dark">
-            <div className="bg-creme-light/70 rounded-2xl p-3.5 border border-creme-dark space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-grafite flex items-center space-x-1.5">
-                  <KeyRound className="w-3.5 h-3.5 text-rose" />
-                  <span>Credenciais Salvas (Uso Interno):</span>
-                </span>
-                <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-verde-faint text-verde-dark">
-                  Salvo no Código
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                {/* Nathalia Leite */}
-                <div className="p-2.5 bg-white rounded-xl border border-rose/30 shadow-soft flex items-center justify-between">
-                  <div className="text-left truncate mr-2">
-                    <div className="flex items-center space-x-1">
-                      <span className="text-xs">👑</span>
-                      <span className="text-xs font-bold text-grafite truncate">Nathalia Leite</span>
-                      <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-rose-faint text-rose-dark">
-                        Admin
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-grafite-muted font-mono truncate">nathalia@doceencanto.com.br</p>
-                    <p className="text-[10px] text-grafite font-semibold mt-0.5">
-                      Senha: <code className="bg-creme px-1.5 py-0.5 rounded text-rose-dark font-mono font-bold">123456</code>
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleAutofillAndLogin('nathalia@doceencanto.com.br', '123456')}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-rose text-white text-[10px] font-bold hover:bg-rose-dark transition-all active:scale-95 shadow-sm"
-                    title="Entrar diretamente como Nathalia Leite"
-                  >
-                    Entrar
-                  </button>
-                </div>
-
-                {/* Lívia */}
-                <div className="p-2.5 bg-white rounded-xl border border-verde/30 shadow-soft flex items-center justify-between">
-                  <div className="text-left truncate mr-2">
-                    <div className="flex items-center space-x-1">
-                      <span className="text-xs">🌸</span>
-                      <span className="text-xs font-bold text-grafite truncate">Lívia</span>
-                      <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-verde-faint text-verde-dark">
-                        Papelaria
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-grafite-muted font-mono truncate">livia@doceencanto.com.br</p>
-                    <p className="text-[10px] text-grafite font-semibold mt-0.5">
-                      Senha: <code className="bg-creme px-1.5 py-0.5 rounded text-verde-dark font-mono font-bold">123456</code>
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleAutofillAndLogin('livia@doceencanto.com.br', '123456')}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-verde text-white text-[10px] font-bold hover:bg-verde-dark transition-all active:scale-95 shadow-sm"
-                    title="Entrar diretamente como Lívia"
-                  >
-                    Entrar
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
 
           {!isSupabaseConfigured && (
             <div className="mt-4 text-center">
