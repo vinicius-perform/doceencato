@@ -75,7 +75,7 @@ export const MaterialExpensesView: React.FC<MaterialExpensesViewProps> = ({
     } catch (err) {
       console.error('Erro ao carregar gastos com materiais:', err);
     } finally {
-      if (!silent) setLoading(false);
+      setLoading(false);
     }
   };
 

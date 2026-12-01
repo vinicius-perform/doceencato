@@ -72,16 +72,19 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
   const fetchDetails = async (silent: boolean = false) => {
     if (!orderId) return;
     if (!silent) setLoading(true);
-    const res = await orderService.getOrderById(orderId);
-    if (res.data) {
-      setOrder(res.data);
+    try {
+      const res = await orderService.getOrderById(orderId);
+      if (res.data) {
+        setOrder(res.data);
+      }
+      // Fetch messages & logs
+      const msgData = await communicationService.getOrderMessages(orderId);
+      setMessages(msgData);
+      const logData = await getOrderActivityLogs(orderId);
+      setLogs(logData);
+    } finally {
+      setLoading(false);
     }
-    // Fetch messages & logs
-    const msgData = await communicationService.getOrderMessages(orderId);
-    setMessages(msgData);
-    const logData = await getOrderActivityLogs(orderId);
-    setLogs(logData);
-    if (!silent) setLoading(false);
   };
 
   useEffect(() => {

@@ -27,13 +27,16 @@ export const CatalogView: React.FC = () => {
 
   const loadData = async (silent: boolean = false) => {
     if (!silent) setLoading(true);
-    const [p, k] = await Promise.all([
-      catalogService.getProducts(),
-      catalogService.getKits(),
-    ]);
-    setProducts(p);
-    setKits(k);
-    if (!silent) setLoading(false);
+    try {
+      const [p, k] = await Promise.all([
+        catalogService.getProducts(),
+        catalogService.getKits(),
+      ]);
+      setProducts(p);
+      setKits(k);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {

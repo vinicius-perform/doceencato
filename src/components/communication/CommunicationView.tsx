@@ -34,9 +34,12 @@ export const CommunicationView: React.FC<CommunicationViewProps> = ({ currentUse
 
   const loadTasks = async (silent: boolean = false) => {
     if (!silent) setLoading(true);
-    const data = await communicationService.getTasks();
-    setTasks(data);
-    if (!silent) setLoading(false);
+    try {
+      const data = await communicationService.getTasks();
+      setTasks(data);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {

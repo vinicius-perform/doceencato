@@ -31,12 +31,15 @@ export const WeeklyProductionSummaryView: React.FC = () => {
 
   const loadData = async (silent: boolean = false) => {
     if (!silent) setLoading(true);
-    const res = await orderService.getOrders({
-      startDate,
-      endDate,
-    });
-    setOrders(res.data);
-    if (!silent) setLoading(false);
+    try {
+      const res = await orderService.getOrders({
+        startDate,
+        endDate,
+      });
+      setOrders(res.data);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {

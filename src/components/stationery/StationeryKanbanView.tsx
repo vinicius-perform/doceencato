@@ -112,7 +112,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     } catch (err) {
       console.error('Erro ao carregar dados da papelaria:', err);
     } finally {
-      if (!silent) setLoading(false);
+      setLoading(false);
     }
   };
 
@@ -375,6 +375,11 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
       return;
     }
 
+    if (!formIsStandalone && !formOrderId) {
+      alert('Nenhum pedido selecionado para vincular. Escolha um pedido ou selecione "Demanda Avulsa".');
+      return;
+    }
+
     setSavingDemand(true);
     const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
 
@@ -408,11 +413,15 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     }
 
     try {
-      if (editingDemandId) {
-        await stationeryService.updateDemand(editingDemandId, payload, userProfile);
-      } else {
-        await stationeryService.createManualDemand(payload, userProfile);
+      const res = editingDemandId
+        ? await stationeryService.updateDemand(editingDemandId, payload, userProfile)
+        : await stationeryService.createManualDemand(payload, userProfile);
+
+      if (res.error) {
+        alert('Erro ao salvar demanda: ' + res.error);
+        return;
       }
+
       setDemandModalOpen(false);
       triggerSync();
       await loadData(true);

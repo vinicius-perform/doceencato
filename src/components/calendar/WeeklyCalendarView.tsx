@@ -59,16 +59,19 @@ export const WeeklyCalendarView: React.FC<WeeklyCalendarViewProps> = ({
   // Fetch orders
   const loadCalendarOrders = async (silent: boolean = false) => {
     if (!silent) setLoading(true);
-    // Fetch broad range around current date
-    const start = format(subMonths(currentDate, 1), 'yyyy-MM-dd');
-    const end = format(addMonths(currentDate, 2), 'yyyy-MM-dd');
+    try {
+      // Fetch broad range around current date
+      const start = format(subMonths(currentDate, 1), 'yyyy-MM-dd');
+      const end = format(addMonths(currentDate, 2), 'yyyy-MM-dd');
 
-    const res = await orderService.getOrders({
-      startDate: start,
-      endDate: end,
-    });
-    setOrders(res.data);
-    if (!silent) setLoading(false);
+      const res = await orderService.getOrders({
+        startDate: start,
+        endDate: end,
+      });
+      setOrders(res.data);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {

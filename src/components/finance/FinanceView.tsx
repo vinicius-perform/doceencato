@@ -55,15 +55,18 @@ export const FinanceView: React.FC = () => {
 
   const loadFinanceData = async (silent: boolean = false) => {
     if (!silent) setLoading(true);
-    const [ov, exp, ord] = await Promise.all([
-      financeService.getFinancialOverview(),
-      financeService.getExpenses(),
-      orderService.getOrders(),
-    ]);
-    setOverview(ov);
-    setExpenses(exp);
-    setOrders(ord.data);
-    if (!silent) setLoading(false);
+    try {
+      const [ov, exp, ord] = await Promise.all([
+        financeService.getFinancialOverview(),
+        financeService.getExpenses(),
+        orderService.getOrders(),
+      ]);
+      setOverview(ov);
+      setExpenses(exp);
+      setOrders(ord.data);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {

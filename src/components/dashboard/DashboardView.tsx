@@ -44,16 +44,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const loadDashboardData = async (silent: boolean = false) => {
     if (!silent) setLoading(true);
-    const [ordersRes, demandsRes, finRes] = await Promise.all([
-      orderService.getOrders(),
-      stationeryService.getDemands(),
-      financeService.getFinancialOverview(),
-    ]);
+    try {
+      const [ordersRes, demandsRes, finRes] = await Promise.all([
+        orderService.getOrders(),
+        stationeryService.getDemands(),
+        financeService.getFinancialOverview(),
+      ]);
 
-    setOrders(ordersRes.data);
-    setDemands(demandsRes.data);
-    setFinancials(finRes);
-    if (!silent) setLoading(false);
+      setOrders(ordersRes.data);
+      setDemands(demandsRes.data);
+      setFinancials(finRes);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
