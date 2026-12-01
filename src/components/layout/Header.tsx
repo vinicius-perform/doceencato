@@ -8,9 +8,11 @@ import {
   User, 
   LogOut, 
   CheckCircle2, 
-  AlertTriangle 
+  AlertTriangle,
+  RefreshCw
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSync } from '../../contexts/SyncContext';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { AppNotification } from '../../types';
 
@@ -30,6 +32,7 @@ export const Header: React.FC<HeaderProps> = ({
   canInstallPwa,
 }) => {
   const { profile, role, logout, switchAccount, isOnline } = useAuth();
+  const { realtimeConnected, triggerSync } = useSync();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
@@ -88,17 +91,30 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </button>
 
-          {/* Connection status indicator */}
-          <div
-            className={`flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium ${
-              isOnline ? 'text-verde bg-verde-faint' : 'text-rose-dark bg-rose-faint animate-pulse'
+          {/* Connection & live sync status indicator */}
+          <button
+            type="button"
+            onClick={() => triggerSync(false)}
+            className={`flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium transition-colors ${
+              isOnline
+                ? 'text-verde bg-verde-faint hover:bg-verde/15'
+                : 'text-rose-dark bg-rose-faint animate-pulse'
             }`}
-            title={isOnline ? 'Conexão de internet ativa' : 'Sincronização indisponível (Offline)'}
+            title={
+              isOnline
+                ? realtimeConnected
+                  ? 'Sincronizado em tempo real (clique para atualizar agora)'
+                  : 'Sincronização automática ativa (clique para atualizar agora)'
+                : 'Sincronização indisponível (Offline)'
+            }
           >
             {isOnline ? (
               <>
                 <Wifi className="w-3.5 h-3.5 text-verde" />
-                <span className="hidden md:inline">Online</span>
+                <span className="hidden md:inline">
+                  {realtimeConnected ? 'Sincronizado' : 'Online'}
+                </span>
+                <RefreshCw className="w-3 h-3 text-verde/80 hidden sm:inline" />
               </>
             ) : (
               <>
@@ -106,7 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="hidden md:inline">Sem Conexão</span>
               </>
             )}
-          </div>
+          </button>
 
           {/* PWA Install Button */}
           {canInstallPwa && (

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { SyncProvider, useSync } from './contexts/SyncContext';
 import { Header } from './components/layout/Header';
 import { Sidebar, TabKey } from './components/layout/Sidebar';
 import { BottomBar } from './components/layout/BottomBar';
@@ -28,6 +29,7 @@ import { isSupabaseConfigured } from './lib/supabase';
 
 const MainAppContent: React.FC = () => {
   const { user, profile, loading } = useAuth();
+  const { syncTick, triggerSync } = useSync();
 
   // Navigation tab state
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
@@ -77,7 +79,7 @@ const MainAppContent: React.FC = () => {
 
   useEffect(() => {
     loadNotifications();
-  }, [profile]);
+  }, [profile, syncTick]);
 
   const handleInstallPwa = () => {
     if (deferredPrompt) {
@@ -254,6 +256,7 @@ const MainAppContent: React.FC = () => {
         onClose={() => setOrderFormOpen(false)}
         orderToEdit={orderToEdit}
         onOrderSaved={(savedOrderId?: string) => {
+          triggerSync();
           // Immediately open order details / comanda view for the created/edited order
           if (savedOrderId) {
             handleOpenOrder(savedOrderId);
@@ -270,7 +273,7 @@ const MainAppContent: React.FC = () => {
         }}
         orderId={selectedOrderId}
         onEdit={handleEditOrder}
-        onOrderUpdated={() => {}}
+        onOrderUpdated={() => triggerSync()}
         currentUser={profile}
       />
 
@@ -302,7 +305,9 @@ const MainAppContent: React.FC = () => {
 export default function App() {
   return (
     <AuthProvider>
-      <MainAppContent />
+      <SyncProvider>
+        <MainAppContent />
+      </SyncProvider>
     </AuthProvider>
   );
 }

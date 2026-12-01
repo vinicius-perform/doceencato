@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Order, UserProfile } from '../../types';
 import { orderService } from '../../services/orderService';
+import { useSync } from '../../contexts/SyncContext';
 
 interface TrashArchiveViewProps {
   onOpenOrder: (orderId: string) => void;
@@ -19,25 +20,27 @@ export const TrashArchiveView: React.FC<TrashArchiveViewProps> = ({
   onOpenOrder,
   currentUser,
 }) => {
+  const { syncTick, triggerSync } = useSync();
   const [archivedOrders, setArchivedOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const loadArchived = async () => {
-    setLoading(true);
+  const loadArchived = async (silent: boolean = false) => {
+    if (!silent) setLoading(true);
     const res = await orderService.getOrders({ includeArchived: true });
     setArchivedOrders(res.data);
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadArchived();
-  }, []);
+    loadArchived(syncTick > 0);
+  }, [syncTick]);
 
   const handleRestore = async (order: Order) => {
     if (confirm(`Deseja restaurar o pedido #${order.order_number} da lixeira para a lista ativa?`)) {
       const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
       await orderService.restoreOrder(order.id, userProfile);
-      loadArchived();
+      triggerSync();
+      loadArchived(true);
     }
   };
 

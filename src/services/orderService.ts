@@ -76,6 +76,92 @@ function saveDevOrders(orders: Order[]) {
   localStorage.setItem(DEV_STORAGE_KEY, JSON.stringify(clean));
 }
 
+// Filtra apenas colunas válidas da tabela public.cakes no Supabase
+function sanitizeCakeForDb(cake: Partial<Cake>, orderId: string) {
+  return {
+    order_id: orderId,
+    cake_type: cake.cake_type || 'Bolo Tradicional',
+    weight_kg: Number(cake.weight_kg) || 1,
+    quantity: Number(cake.quantity) || 1,
+    tier_count: Number(cake.tier_count) || 1,
+    shape: cake.shape || 'Redondo',
+    batter: cake.batter || 'Baunilha',
+    fillings: cake.fillings || 'Brigadeiro',
+    frosting: cake.frosting || 'Chantininho',
+    chantininho: Boolean(cake.chantininho),
+    pasta_americana: Boolean(cake.pasta_americana),
+    colors: cake.colors ?? null,
+    decoration: cake.decoration ?? null,
+    modelings: cake.modelings ?? null,
+    name_and_age: cake.name_and_age ?? null,
+    cake_topper: Boolean(cake.cake_topper),
+    topper_notes: cake.topper_notes || cake.paperwork_instructions || null,
+    reference_images: cake.reference_images || [],
+    special_notes: cake.special_notes ?? null,
+    production_start: cake.production_start ?? null,
+    production_deadline: cake.production_deadline ?? null,
+    unit_price: Number(cake.unit_price) || 0,
+    ...(cake.checklist ? { checklist: cake.checklist } : {}),
+  };
+}
+
+// Filtra apenas colunas válidas da tabela public.order_items no Supabase
+function sanitizeOrderItemForDb(item: Partial<OrderItem>, orderId: string) {
+  return {
+    order_id: orderId,
+    product_id: item.product_id || null,
+    kit_id: item.kit_id || null,
+    item_name: item.item_name || 'Item',
+    category: item.category ?? null,
+    sector: item.sector || 'confeitaria',
+    quantity: Number(item.quantity) || 1,
+    unit_price: Number(item.unit_price) || 0,
+    cost: Number(item.cost) || 0,
+    produced_quantity: Number(item.produced_quantity) || 0,
+    separated_quantity: Number(item.separated_quantity) || 0,
+    notes: item.notes ?? null,
+    custom_details: item.custom_details || {},
+  };
+}
+
+// Enriquece demandas de papelaria geradas via RPC com responsável, horário e foto do modelo
+async function syncCakePaperworkMetadata(
+  orderId: string,
+  insertedCakes: any[],
+  inputCakes: Partial<Cake>[]
+) {
+  for (let i = 0; i < insertedCakes.length; i++) {
+    const dbCake = insertedCakes[i];
+    const inputCake = inputCakes[i];
+    if (!dbCake?.id || !inputCake?.cake_topper) continue;
+
+    const modelPhoto = inputCake.reference_images?.[0] || '';
+    const instructions = inputCake.paperwork_instructions || inputCake.topper_notes || 'Produzir topo conforme modelo do bolo';
+
+    await supabase
+      .from('paperwork_demands')
+      .update({
+        assigned_to: inputCake.paperwork_responsible || 'Lívia',
+        notes: instructions,
+        delivery_to_kitchen_time: inputCake.delivery_to_kitchen_time || '12:00',
+        art_urls: inputCake.reference_images || [],
+        cake_info: {
+          cake_type: inputCake.cake_type || 'Bolo Artístico',
+          weight_kg: inputCake.weight_kg,
+          tier_count: inputCake.tier_count,
+          shape: inputCake.shape,
+          frosting: inputCake.frosting,
+          name_and_age: inputCake.name_and_age,
+          model_photo: modelPhoto || undefined,
+          instructions,
+        },
+      })
+      .eq('order_id', orderId)
+      .eq('cake_id', dbCake.id)
+      .eq('element_type', 'topo');
+  }
+}
+
 export const orderService = {
   // Fetch active orders (non-archived) with optional filters
   async getOrders(filters?: {
@@ -368,25 +454,33 @@ export const orderService = {
       }
 
       const orderId = newOrder.id;
+      let insertedCakes: any[] = [];
 
       if (cakes && cakes.length > 0) {
-        const cakesToInsert = cakes.map((c) => ({
-          ...c,
-          order_id: orderId,
-        }));
-        await supabase.from('cakes').insert(cakesToInsert);
+        const cakesToInsert = cakes.map((c) => sanitizeCakeForDb(c, orderId));
+        const { data: cakesData, error: cakesError } = await supabase
+          .from('cakes')
+          .insert(cakesToInsert)
+          .select();
+        if (cakesError) {
+          return { data: null, error: `Erro ao salvar bolo(s): ${cakesError.message}` };
+        }
+        insertedCakes = cakesData || [];
       }
 
       if (items && items.length > 0) {
-        const itemsToInsert = items.map((i) => ({
-          ...i,
-          order_id: orderId,
-        }));
-        await supabase.from('order_items').insert(itemsToInsert);
+        const itemsToInsert = items.map((i) => sanitizeOrderItemForDb(i, orderId));
+        const { error: itemsError } = await supabase.from('order_items').insert(itemsToInsert);
+        if (itemsError) {
+          return { data: null, error: `Erro ao salvar itens do pedido: ${itemsError.message}` };
+        }
       }
 
       try {
         await supabase.rpc('sync_paperwork_demands_for_order', { p_order_id: orderId });
+        if (cakes && cakes.length > 0 && insertedCakes.length > 0) {
+          await syncCakePaperworkMetadata(orderId, insertedCakes, cakes);
+        }
       } catch (rpcErr) {
         console.warn('RPC sync_paperwork_demands_for_order não disponível:', rpcErr);
       }
@@ -518,30 +612,39 @@ export const orderService = {
         return { data: null, error: updateError?.message || 'Erro ao atualizar dados do pedido.' };
       }
 
+      let insertedCakes: any[] = [];
+
       if (cakes) {
         await supabase.from('cakes').delete().eq('order_id', id);
         if (cakes.length > 0) {
-          const cakesToInsert = cakes.map((c) => ({
-            ...c,
-            order_id: id,
-          }));
-          await supabase.from('cakes').insert(cakesToInsert);
+          const cakesToInsert = cakes.map((c) => sanitizeCakeForDb(c, id));
+          const { data: cakesData, error: cakesError } = await supabase
+            .from('cakes')
+            .insert(cakesToInsert)
+            .select();
+          if (cakesError) {
+            return { data: null, error: `Erro ao atualizar bolo(s): ${cakesError.message}` };
+          }
+          insertedCakes = cakesData || [];
         }
       }
 
       if (items) {
         await supabase.from('order_items').delete().eq('order_id', id);
         if (items.length > 0) {
-          const itemsToInsert = items.map((i) => ({
-            ...i,
-            order_id: id,
-          }));
-          await supabase.from('order_items').insert(itemsToInsert);
+          const itemsToInsert = items.map((i) => sanitizeOrderItemForDb(i, id));
+          const { error: itemsError } = await supabase.from('order_items').insert(itemsToInsert);
+          if (itemsError) {
+            return { data: null, error: `Erro ao atualizar itens: ${itemsError.message}` };
+          }
         }
       }
 
       try {
         await supabase.rpc('sync_paperwork_demands_for_order', { p_order_id: id });
+        if (cakes && cakes.length > 0 && insertedCakes.length > 0) {
+          await syncCakePaperworkMetadata(id, insertedCakes, cakes);
+        }
       } catch (rpcErr) {
         console.warn('Falha na sincronização de papelaria:', rpcErr);
       }

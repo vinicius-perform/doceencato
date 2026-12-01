@@ -14,29 +14,32 @@ import {
 import { Order } from '../../types';
 import { orderService } from '../../services/orderService';
 import { supabase } from '../../lib/supabase';
+import { useSync } from '../../contexts/SyncContext';
 
 interface DeliveriesViewProps {
   onOpenOrder: (orderId: string) => void;
 }
 
 export const DeliveriesView: React.FC<DeliveriesViewProps> = ({ onOpenOrder }) => {
+  const { syncTick, triggerSync } = useSync();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent: boolean = false) => {
+    if (!silent) setLoading(true);
     const res = await orderService.getOrders();
     setOrders(res.data);
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(syncTick > 0);
+  }, [syncTick]);
 
   const handleUpdateStatus = async (orderId: string, newStatus: string) => {
     await orderService.updateOrderStatus(orderId, newStatus);
-    loadData();
+    triggerSync();
+    loadData(true);
   };
 
   return (

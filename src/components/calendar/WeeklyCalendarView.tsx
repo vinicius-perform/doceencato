@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Order, UserProfile } from '../../types';
 import { orderService } from '../../services/orderService';
+import { useSync } from '../../contexts/SyncContext';
 import {
   startOfWeek,
   endOfWeek,
@@ -48,6 +49,7 @@ export const WeeklyCalendarView: React.FC<WeeklyCalendarViewProps> = ({
   onOpenOrder,
   currentUser,
 }) => {
+  const { syncTick } = useSync();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<CalendarViewMode>('semana');
   const [perspective, setPerspective] = useState<PerspectiveMode>('producao');
@@ -55,8 +57,8 @@ export const WeeklyCalendarView: React.FC<WeeklyCalendarViewProps> = ({
   const [loading, setLoading] = useState(true);
 
   // Fetch orders
-  const loadCalendarOrders = async () => {
-    setLoading(true);
+  const loadCalendarOrders = async (silent: boolean = false) => {
+    if (!silent) setLoading(true);
     // Fetch broad range around current date
     const start = format(subMonths(currentDate, 1), 'yyyy-MM-dd');
     const end = format(addMonths(currentDate, 2), 'yyyy-MM-dd');
@@ -66,12 +68,12 @@ export const WeeklyCalendarView: React.FC<WeeklyCalendarViewProps> = ({
       endDate: end,
     });
     setOrders(res.data);
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadCalendarOrders();
-  }, [currentDate]);
+    loadCalendarOrders(syncTick > 0);
+  }, [currentDate, syncTick]);
 
   // Navigate dates
   const handlePrev = () => {

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { MaterialExpense, UserProfile } from '../../types';
 import { materialExpenseService } from '../../services/materialExpenseService';
+import { useSync } from '../../contexts/SyncContext';
 
 interface MaterialExpensesViewProps {
   currentUser: UserProfile | null;
@@ -27,6 +28,7 @@ interface MaterialExpensesViewProps {
 export const MaterialExpensesView: React.FC<MaterialExpensesViewProps> = ({
   currentUser,
 }) => {
+  const { syncTick, triggerSync } = useSync();
   const isAdmin = currentUser?.role === 'admin';
   const isPapelaria = currentUser?.role === 'papelaria';
 
@@ -65,21 +67,21 @@ export const MaterialExpensesView: React.FC<MaterialExpensesViewProps> = ({
   const [formNotes, setFormNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const loadExpenses = async () => {
-    setLoading(true);
+  const loadExpenses = async (silent: boolean = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await materialExpenseService.getExpenses();
       setExpenses(res.data || []);
     } catch (err) {
       console.error('Erro ao carregar gastos com materiais:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadExpenses();
-  }, []);
+    loadExpenses(syncTick > 0);
+  }, [syncTick]);
 
   // Filtered expenses based on active tab, month and search
   const filteredExpenses = useMemo(() => {
@@ -216,7 +218,8 @@ export const MaterialExpensesView: React.FC<MaterialExpensesViewProps> = ({
         await materialExpenseService.createExpense(payload, userProfile);
       }
       setModalOpen(false);
-      await loadExpenses();
+      triggerSync();
+      await loadExpenses(true);
     } catch (err: any) {
       alert('Erro ao salvar gasto: ' + (err.message || 'Falha inesperada.'));
     } finally {
@@ -230,6 +233,7 @@ export const MaterialExpensesView: React.FC<MaterialExpensesViewProps> = ({
       setExpenses((prev) => prev.filter((e) => e.id !== id));
       const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
       await materialExpenseService.deleteExpense(id, userProfile);
+      triggerSync();
     }
   };
 

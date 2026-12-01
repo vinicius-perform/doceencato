@@ -189,7 +189,7 @@ export const stationeryService = {
             birthday_person: d.standalone_client || 'Cliente Papelaria',
             age: undefined,
             theme: d.standalone_theme || d.title,
-            event_date: (d as any).delivery_date || (d.internal_deadline ? d.internal_deadline.split('T')[0] : new Date().toISOString().split('T')[0]),
+            event_date: (d as any).event_date || (d as any).delivery_date || (d.internal_deadline ? d.internal_deadline.split('T')[0] : new Date().toISOString().split('T')[0]),
             reference_images: d.art_urls || [],
           };
         }
@@ -393,6 +393,8 @@ export const stationeryService = {
         notes: newDemand.notes,
         assigned_to: newDemand.assigned_to,
         delivery_to_kitchen_time: newDemand.delivery_to_kitchen_time,
+        event_date: (demand as any).event_date || (demand as any).delivery_date || null,
+        internal_deadline: demand.internal_deadline || null,
         art_urls: newDemand.art_urls,
         cake_info: newDemand.cake_info,
         standalone_client: newDemand.standalone_client,
@@ -478,10 +480,14 @@ export const stationeryService = {
     }
 
     try {
+      const { delivery_date, order: _order, ...cleanUpdates } = updates as any;
+      if (delivery_date && !cleanUpdates.event_date) {
+        cleanUpdates.event_date = delivery_date;
+      }
       const { data, error } = await supabase
         .from('paperwork_demands')
         .update({
-          ...updates,
+          ...cleanUpdates,
           updated_at: new Date().toISOString(),
         })
         .eq('id', demandId)

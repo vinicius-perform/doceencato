@@ -15,6 +15,7 @@ import {
 import { Order, OrderItem, UserProfile } from '../../types';
 import { orderService } from '../../services/orderService';
 import { supabase } from '../../lib/supabase';
+import { useSync } from '../../contexts/SyncContext';
 
 interface KitSeparationViewProps {
   onOpenOrder: (orderId: string) => void;
@@ -25,20 +26,21 @@ export const KitSeparationView: React.FC<KitSeparationViewProps> = ({
   onOpenOrder,
   currentUser,
 }) => {
+  const { syncTick, triggerSync } = useSync();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [printingLabelOrder, setPrintingLabelOrder] = useState<Order | null>(null);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent: boolean = false) => {
+    if (!silent) setLoading(true);
     const res = await orderService.getOrders();
     setOrders(res.data);
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(syncTick > 0);
+  }, [syncTick]);
 
   // Update item separated count
   const handleUpdateSeparated = async (itemId: string, newSeparated: number) => {
@@ -47,7 +49,8 @@ export const KitSeparationView: React.FC<KitSeparationViewProps> = ({
       .update({ separated_quantity: newSeparated })
       .eq('id', itemId);
 
-    loadData();
+    triggerSync();
+    loadData(true);
   };
 
   // Mark all separated for an item

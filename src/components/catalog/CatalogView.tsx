@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import { Product, Kit } from '../../types';
 import { catalogService } from '../../services/catalogService';
+import { useSync } from '../../contexts/SyncContext';
 
 export const CatalogView: React.FC = () => {
+  const { syncTick, triggerSync } = useSync();
   const [activeTab, setActiveTab] = useState<'produtos' | 'kits'>('produtos');
   const [products, setProducts] = useState<Product[]>([]);
   const [kits, setKits] = useState<Kit[]>([]);
@@ -23,20 +25,20 @@ export const CatalogView: React.FC = () => {
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Partial<Product> | null>(null);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent: boolean = false) => {
+    if (!silent) setLoading(true);
     const [p, k] = await Promise.all([
       catalogService.getProducts(),
       catalogService.getKits(),
     ]);
     setProducts(p);
     setKits(k);
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(syncTick > 0);
+  }, [syncTick]);
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,7 +47,8 @@ export const CatalogView: React.FC = () => {
     await catalogService.saveProduct(editingProduct);
     setProductModalOpen(false);
     setEditingProduct(null);
-    loadData();
+    triggerSync();
+    loadData(true);
   };
 
   return (

@@ -32,6 +32,7 @@ import {
 import { PaperworkDemand, PaperworkStatus, PaperworkChecklistItem, UserProfile, Order } from '../../types';
 import { stationeryService } from '../../services/stationeryService';
 import { orderService } from '../../services/orderService';
+import { useSync } from '../../contexts/SyncContext';
 
 interface StationeryKanbanViewProps {
   onOpenOrder: (orderId: string) => void;
@@ -60,6 +61,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
   onOpenOrder,
   currentUser,
 }) => {
+  const { syncTick, triggerSync } = useSync();
   const [demands, setDemands] = useState<PaperworkDemand[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,8 +100,8 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
   const [producedInput, setProducedInput] = useState<number>(0);
   const [separatedInput, setSeparatedInput] = useState<number>(0);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent: boolean = false) => {
+    if (!silent) setLoading(true);
     try {
       const [demandsRes, ordersRes] = await Promise.all([
         stationeryService.getDemands(),
@@ -110,13 +112,13 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     } catch (err) {
       console.error('Erro ao carregar dados da papelaria:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(syncTick > 0);
+  }, [syncTick]);
 
   // Filter and sort demands
   const filteredDemands = useMemo(() => {
@@ -192,6 +194,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     );
     const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
     await stationeryService.updateStatus(demandId, newStatus, userProfile);
+    triggerSync();
   };
 
   // Toggle individual task in checklist
@@ -209,6 +212,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
 
     const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
     await stationeryService.updateChecklist(demandId, updatedChecklist, userProfile);
+    triggerSync();
   };
 
   // Add inline manual task to demand
@@ -235,6 +239,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
 
     const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
     await stationeryService.updateChecklist(demandId, updatedChecklist, userProfile);
+    triggerSync();
   };
 
   // Delete manual task from demand
@@ -250,6 +255,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
 
     const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
     await stationeryService.updateChecklist(demandId, updatedChecklist, userProfile);
+    triggerSync();
   };
 
   // Save edited task title
@@ -275,6 +281,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
 
     const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
     await stationeryService.updateChecklist(demandId, updatedChecklist, userProfile);
+    triggerSync();
   };
 
   // Open modal to create a new demand
@@ -338,6 +345,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
       setDemands((prev) => prev.filter((d) => d.id !== demandId));
       const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
       await stationeryService.deleteDemand(demandId, userProfile);
+      triggerSync();
       if (demandModalOpen && editingDemandId === demandId) {
         setDemandModalOpen(false);
       }
@@ -391,7 +399,10 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
       payload.order_id = undefined;
       payload.standalone_client = formClient.trim() || 'Cliente Papelaria';
       payload.standalone_theme = formTheme.trim() || formTitle.trim();
-      (payload as any).delivery_date = formDeliveryDate;
+      (payload as any).event_date = formDeliveryDate;
+      payload.internal_deadline = formDeliveryDate
+        ? `${formDeliveryDate}T${formDeliveryTime || '12:00'}:00`
+        : undefined;
     } else {
       payload.order_id = formOrderId;
     }
@@ -403,7 +414,8 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
         await stationeryService.createManualDemand(payload, userProfile);
       }
       setDemandModalOpen(false);
-      await loadData();
+      triggerSync();
+      await loadData(true);
     } catch (err: any) {
       alert('Erro ao salvar demanda: ' + (err.message || 'Falha inesperada.'));
     } finally {
@@ -425,7 +437,8 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     );
 
     setSelectedDemandForQuantity(null);
-    loadData();
+    triggerSync();
+    loadData(true);
   };
 
   return (

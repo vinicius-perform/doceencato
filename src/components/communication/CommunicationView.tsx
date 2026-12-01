@@ -12,12 +12,14 @@ import {
 } from 'lucide-react';
 import { ProductionTask, UserProfile } from '../../types';
 import { communicationService } from '../../services/communicationService';
+import { useSync } from '../../contexts/SyncContext';
 
 interface CommunicationViewProps {
   currentUser: UserProfile | null;
 }
 
 export const CommunicationView: React.FC<CommunicationViewProps> = ({ currentUser }) => {
+  const { syncTick, triggerSync } = useSync();
   const [tasks, setTasks] = useState<ProductionTask[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -30,16 +32,16 @@ export const CommunicationView: React.FC<CommunicationViewProps> = ({ currentUse
   const [taskSector, setTaskSector] = useState<'confeitaria' | 'papelaria' | 'ambos'>('ambos');
   const [taskDeadline, setTaskDeadline] = useState('');
 
-  const loadTasks = async () => {
-    setLoading(true);
+  const loadTasks = async (silent: boolean = false) => {
+    if (!silent) setLoading(true);
     const data = await communicationService.getTasks();
     setTasks(data);
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadTasks();
-  }, []);
+    loadTasks(syncTick > 0);
+  }, [syncTick]);
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,7 +62,8 @@ export const CommunicationView: React.FC<CommunicationViewProps> = ({ currentUse
     setTaskTitle('');
     setTaskDesc('');
     setTaskAssignee('');
-    loadTasks();
+    triggerSync();
+    loadTasks(true);
   };
 
   const handleToggleTaskStatus = async (task: ProductionTask) => {
@@ -69,7 +72,8 @@ export const CommunicationView: React.FC<CommunicationViewProps> = ({ currentUse
       id: task.id,
       status: newStatus,
     });
-    loadTasks();
+    triggerSync();
+    loadTasks(true);
   };
 
   return (

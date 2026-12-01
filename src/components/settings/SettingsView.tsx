@@ -15,12 +15,14 @@ import {
 import { CompanySettings } from '../../types';
 import { supabase } from '../../lib/supabase';
 import { storageService } from '../../services/storageService';
+import { useSync } from '../../contexts/SyncContext';
 
 interface SettingsViewProps {
   onOpenSupabaseConfig: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenSupabaseConfig }) => {
+  const { triggerSync } = useSync();
   const [settings, setSettings] = useState<CompanySettings>({
     id: '',
     company_name: 'Doce Encanto Confeitaria Artesanal',
@@ -57,15 +59,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenSupabaseConfig
 
     try {
       if (settings.id) {
-        await supabase.from('settings').update(settings).eq('id', settings.id);
+        const { error } = await supabase.from('settings').update(settings).eq('id', settings.id);
+        if (error) throw error;
       } else {
-        const { data } = await supabase.from('settings').insert(settings).select().single();
+        const { id: _unusedId, ...insertPayload } = settings;
+        const { data, error } = await supabase.from('settings').insert(insertPayload).select().single();
+        if (error) throw error;
         if (data) setSettings(data);
       }
       setSavedSuccess(true);
+      triggerSync();
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (err) {
-      console.error(err);
+      console.error('Erro ao salvar configurações:', err);
     }
     setSaving(false);
   };

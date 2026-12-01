@@ -13,9 +13,11 @@ import {
 } from 'lucide-react';
 import { Order } from '../../types';
 import { orderService } from '../../services/orderService';
+import { useSync } from '../../contexts/SyncContext';
 import { format, startOfWeek, endOfWeek } from 'date-fns';
 
 export const WeeklyProductionSummaryView: React.FC = () => {
+  const { syncTick } = useSync();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [groupBy, setGroupBy] = useState<'produto' | 'pedido' | 'tema' | 'data'>('produto');
@@ -27,19 +29,19 @@ export const WeeklyProductionSummaryView: React.FC = () => {
   const [startDate, setStartDate] = useState(format(weekStart, 'yyyy-MM-dd'));
   const [endDate, setEndDate] = useState(format(weekEnd, 'yyyy-MM-dd'));
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent: boolean = false) => {
+    if (!silent) setLoading(true);
     const res = await orderService.getOrders({
       startDate,
       endDate,
     });
     setOrders(res.data);
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadData();
-  }, [startDate, endDate]);
+    loadData(syncTick > 0);
+  }, [startDate, endDate, syncTick]);
 
   // Aggregate stats across confirmed/active orders
   const confirmedOrders = orders.filter((o) => o.status !== 'cancelado');

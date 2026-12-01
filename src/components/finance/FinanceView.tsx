@@ -15,9 +15,11 @@ import { OrderPayment, Expense, Order } from '../../types';
 import { financeService } from '../../services/financeService';
 import { orderService } from '../../services/orderService';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSync } from '../../contexts/SyncContext';
 
 export const FinanceView: React.FC = () => {
   const { role } = useAuth();
+  const { syncTick, triggerSync } = useSync();
   const [overview, setOverview] = useState<{
     totalContracted: number;
     totalReceived: number;
@@ -51,8 +53,8 @@ export const FinanceView: React.FC = () => {
   const [expenseDesc, setExpenseDesc] = useState('');
   const [expenseAmount, setExpenseAmount] = useState<number>(0);
 
-  const loadFinanceData = async () => {
-    setLoading(true);
+  const loadFinanceData = async (silent: boolean = false) => {
+    if (!silent) setLoading(true);
     const [ov, exp, ord] = await Promise.all([
       financeService.getFinancialOverview(),
       financeService.getExpenses(),
@@ -61,12 +63,12 @@ export const FinanceView: React.FC = () => {
     setOverview(ov);
     setExpenses(exp);
     setOrders(ord.data);
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadFinanceData();
-  }, []);
+    loadFinanceData(syncTick > 0);
+  }, [syncTick]);
 
   const handleAddPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,7 +87,8 @@ export const FinanceView: React.FC = () => {
     setSelectedOrderId('');
     setPaymentAmount(0);
     setPaymentNotes('');
-    loadFinanceData();
+    triggerSync();
+    loadFinanceData(true);
   };
 
   const handleAddExpense = async (e: React.FormEvent) => {
@@ -102,7 +105,8 @@ export const FinanceView: React.FC = () => {
     setExpenseModalOpen(false);
     setExpenseDesc('');
     setExpenseAmount(0);
-    loadFinanceData();
+    triggerSync();
+    loadFinanceData(true);
   };
 
   return (

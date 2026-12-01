@@ -39,6 +39,7 @@ import { orderService } from '../../services/orderService';
 import { communicationService } from '../../services/communicationService';
 import { getOrderActivityLogs } from '../../services/activityLogService';
 import { supabase } from '../../lib/supabase';
+import { useSync } from '../../contexts/SyncContext';
 
 interface OrderDetailsModalProps {
   isOpen: boolean;
@@ -57,6 +58,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
   onOrderUpdated,
   currentUser,
 }) => {
+  const { syncTick } = useSync();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'comanda' | 'detalhes' | 'confeitaria' | 'papelaria' | 'mensagens' | 'historico'>('comanda');
@@ -67,9 +69,9 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
   const [stationeryLoading, setStationeryLoading] = useState<string | null>(null);
 
-  const fetchDetails = async () => {
+  const fetchDetails = async (silent: boolean = false) => {
     if (!orderId) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     const res = await orderService.getOrderById(orderId);
     if (res.data) {
       setOrder(res.data);
@@ -79,16 +81,22 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
     setMessages(msgData);
     const logData = await getOrderActivityLogs(orderId);
     setLogs(logData);
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
     if (isOpen && orderId) {
-      fetchDetails();
+      fetchDetails(false);
       // Default to comanda whenever modal opens
       setActiveTab('comanda');
     }
   }, [isOpen, orderId]);
+
+  useEffect(() => {
+    if (isOpen && orderId && syncTick > 0) {
+      fetchDetails(true);
+    }
+  }, [syncTick]);
 
   if (!isOpen || !orderId) return null;
 
@@ -159,6 +167,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
     setSendingMessage(false);
     const updatedMessages = await communicationService.getOrderMessages(order.id);
     setMessages(updatedMessages);
+    onOrderUpdated();
   };
 
   // Status badge colors

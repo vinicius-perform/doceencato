@@ -113,35 +113,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .from('profiles')
         .select('*')
         .eq('id', userId)
-        .single();
+        .maybeSingle();
 
-      if (error && error.code === 'PGRST116') {
-        const cleanEmail = (email || '').toLowerCase();
-        const isNathalia = cleanEmail.includes('nathalia') || cleanEmail.includes('leite') || cleanEmail.includes('admin');
-        const isLivia = cleanEmail.includes('livia') || cleanEmail.includes('papelaria');
-
-        const newProfile: UserProfile = {
-          id: userId,
-          email: cleanEmail,
-          full_name: isNathalia ? 'Nathalia Leite (Confeiteira & Admin)' : isLivia ? 'Lívia (Papelaria & Topos)' : cleanEmail.split('@')[0],
-          role: isLivia ? 'papelaria' : 'admin',
-          is_active: true,
-        };
-
-        const { data: created, error: createError } = await supabase
-          .from('profiles')
-          .insert(newProfile)
-          .select()
-          .single();
-
-        if (!createError && created) {
-          setProfile(created as UserProfile);
-          return;
-        }
+      if (!error && data) {
+        setProfile(data as UserProfile);
+        return;
       }
 
-      if (data) {
-        setProfile(data as UserProfile);
+      const cleanEmail = (email || '').toLowerCase();
+      const isNathalia =
+        cleanEmail.includes('nathalia') ||
+        cleanEmail.includes('leite') ||
+        cleanEmail.includes('admin') ||
+        cleanEmail.includes('confeitaria');
+      const isLivia = cleanEmail.includes('livia') || cleanEmail.includes('papelaria');
+
+      const newProfile: UserProfile = {
+        id: userId,
+        email: cleanEmail,
+        full_name: isNathalia
+          ? 'Nathalia Leite (Confeiteira & Admin)'
+          : isLivia
+          ? 'Lívia (Papelaria & Topos)'
+          : cleanEmail.split('@')[0] || 'Usuário',
+        role: isLivia ? 'papelaria' : 'admin',
+        is_active: true,
+      };
+
+      const { data: created, error: createError } = await supabase
+        .from('profiles')
+        .upsert(newProfile, { onConflict: 'id' })
+        .select()
+        .single();
+
+      if (!createError && created) {
+        setProfile(created as UserProfile);
+      } else {
+        // Fallback local em memória caso o insert em profiles ainda falhe por RLS
+        setProfile(newProfile);
       }
     } catch (err) {
       console.error('Erro ao buscar perfil do usuário:', err);
@@ -170,6 +179,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(false);
       return;
     }
+
+    // Limpa eventuais sessões locais antigas para garantir sessão real do Supabase Auth
+    localStorage.removeItem('doce_encanto_active_user');
 
     // Check active Supabase session
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -210,11 +222,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, error: 'Por favor, informe sua senha de acesso.' };
     }
 
-    // 1. Verificação direta das credenciais internas salvas no código
     const matchedCred = INTERNAL_CREDENTIALS.find(
       (c) => c.email.toLowerCase() === cleanEmail || c.aliases.map((a) => a.toLowerCase()).includes(cleanEmail)
     );
 
+    // 1. Se Supabase estiver conectado na nuvem, autentica de verdade no Supabase Auth
+    if (isSupabaseConfigured) {
+      const authEmail = matchedCred ? matchedCred.email : cleanEmail;
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: authEmail,
+          password,
+        });
+
+        if (error) {
+          return {
+            success: false,
+            error:
+              error.message === 'Invalid login credentials'
+                ? 'E-mail ou senha inválidos no Supabase Auth.'
+                : error.message,
+          };
+        }
+
+        if (data.user) {
+          setSession(data.session);
+          setUser(data.user);
+          await fetchProfile(data.user.id, data.user.email);
+        }
+
+        return { success: true };
+      } catch (err: any) {
+        return { success: false, error: err.message || 'Erro inesperado no login.' };
+      }
+    }
+
+    // 2. Modo offline/local sem Supabase configurado
     if (matchedCred) {
       const targetProfile: UserProfile = {
         id: matchedCred.role === 'admin' ? '00000000-0000-0000-0000-000000000001' : '00000000-0000-0000-0000-000000000003',
@@ -230,29 +273,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: true };
     }
 
-    // 2. Se Supabase estiver conectado na nuvem
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
-        });
-
-        if (error) {
-          return { success: false, error: error.message };
-        }
-
-        if (data.user) {
-          await fetchProfile(data.user.id, data.user.email);
-        }
-
-        return { success: true };
-      } catch (err: any) {
-        return { success: false, error: err.message || 'Erro inesperado no login.' };
-      }
-    }
-
-    // 3. Fallback inteligente para e-mails personalizados
+    // 3. Fallback inteligente para e-mails personalizados apenas offline
     const isNathaliaOrAdmin =
       cleanEmail.includes('nathalia') ||
       cleanEmail.includes('leite') ||
@@ -285,15 +306,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: true };
   };
 
-  const switchAccount = (roleOrEmail: string) => {
-    let targetProfile: UserProfile | undefined;
+  const switchAccount = async (roleOrEmail: string) => {
     const clean = roleOrEmail.trim().toLowerCase();
+    const isPapelaria = clean === 'papelaria' || clean.includes('livia');
+    const targetEmail = isPapelaria ? 'livia@doceencanto.com.br' : 'nathalia@doceencanto.com.br';
+
+    if (isSupabaseConfigured) {
+      const cred = INTERNAL_CREDENTIALS.find((c) => c.email === targetEmail);
+      if (cred) {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cred.email,
+          password: cred.password,
+        });
+        if (!error && data.user) {
+          setSession(data.session);
+          setUser(data.user);
+          await fetchProfile(data.user.id, data.user.email);
+          return;
+        }
+      }
+      // Se a senha no Supabase for diferente da padrão, sai para a tela de login
+      await logout();
+      return;
+    }
+
+    let targetProfile: UserProfile | undefined;
 
     if (DEMO_USERS[clean]) {
       targetProfile = DEMO_USERS[clean];
     } else if (clean === 'admin' || clean === 'confeitaria' || clean.includes('nathalia')) {
       targetProfile = DEMO_USERS['nathalia@doceencanto.com.br'];
-    } else if (clean === 'papelaria' || clean.includes('livia')) {
+    } else if (isPapelaria) {
       targetProfile = DEMO_USERS['livia@doceencanto.com.br'];
     }
 

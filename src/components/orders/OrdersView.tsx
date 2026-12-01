@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Order, UserProfile } from '../../types';
 import { orderService } from '../../services/orderService';
+import { useSync } from '../../contexts/SyncContext';
 
 interface OrdersViewProps {
   onOpenOrder: (orderId: string) => void;
@@ -30,26 +31,27 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   onNewOrder,
   currentUser,
 }) => {
+  const { syncTick } = useSync();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('todos');
   const [sectorFilter, setSectorFilter] = useState('todos');
 
-  const loadOrders = async () => {
-    setLoading(true);
+  const loadOrders = async (silent: boolean = false) => {
+    if (!silent) setLoading(true);
     const res = await orderService.getOrders({
       searchTerm: searchTerm || undefined,
       status: statusFilter,
       sector: sectorFilter,
     });
     setOrders(res.data);
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadOrders();
-  }, [statusFilter, sectorFilter]);
+    loadOrders(syncTick > 0);
+  }, [statusFilter, sectorFilter, syncTick]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

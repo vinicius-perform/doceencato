@@ -18,6 +18,7 @@ import { Order, UserProfile, PaperworkDemand } from '../../types';
 import { orderService } from '../../services/orderService';
 import { stationeryService } from '../../services/stationeryService';
 import { financeService } from '../../services/financeService';
+import { useSync } from '../../contexts/SyncContext';
 import { format, isToday, isThisWeek, isThisMonth, parseISO } from 'date-fns';
 
 interface DashboardViewProps {
@@ -31,6 +32,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigateTab,
   currentUser,
 }) => {
+  const { syncTick } = useSync();
   const [orders, setOrders] = useState<Order[]>([]);
   const [demands, setDemands] = useState<PaperworkDemand[]>([]);
   const [financials, setFinancials] = useState<{ totalContracted: number; pendingToReceive: number }>({
@@ -40,8 +42,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [loading, setLoading] = useState(true);
   const [periodFilter, setPeriodFilter] = useState<'todos' | 'hoje' | 'semana' | 'mes'>('semana');
 
-  const loadDashboardData = async () => {
-    setLoading(true);
+  const loadDashboardData = async (silent: boolean = false) => {
+    if (!silent) setLoading(true);
     const [ordersRes, demandsRes, finRes] = await Promise.all([
       orderService.getOrders(),
       stationeryService.getDemands(),
@@ -51,12 +53,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setOrders(ordersRes.data);
     setDemands(demandsRes.data);
     setFinancials(finRes);
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadDashboardData();
-  }, []);
+    loadDashboardData(syncTick > 0);
+  }, [syncTick]);
 
   // Filter orders by selected period
   const filteredOrders = orders.filter((o) => {
