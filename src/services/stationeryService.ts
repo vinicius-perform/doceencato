@@ -175,9 +175,30 @@ export const stationeryService = {
         query = query.eq('assigned_to', filters.assignedTo);
       }
 
-      const { data, error } = await query;
+      let { data, error } = await query;
       if (error) {
-        return { data: [], error: error.message };
+        // Fallback sem join em orders caso haja restrição na tabela orders
+        let fallbackQuery = supabase
+          .from('paperwork_demands')
+          .select('*')
+          .order('internal_deadline', { ascending: true })
+          .order('created_at', { ascending: false });
+
+        if (filters?.status && filters.status !== 'todos') {
+          fallbackQuery = fallbackQuery.eq('status', filters.status);
+        }
+        if (filters?.orderId) {
+          fallbackQuery = fallbackQuery.eq('order_id', filters.orderId);
+        }
+        if (filters?.assignedTo && filters.assignedTo !== 'todos') {
+          fallbackQuery = fallbackQuery.eq('assigned_to', filters.assignedTo);
+        }
+
+        const fallbackRes = await fallbackQuery;
+        if (fallbackRes.error) {
+          return { data: [], error: fallbackRes.error.message };
+        }
+        data = fallbackRes.data;
       }
 
       // Normalize demands so standalone ones have fallback order data for UI rendering

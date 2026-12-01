@@ -17,7 +17,7 @@ const SyncContext = createContext<SyncContextType>({
 });
 
 const SYNC_CHANNEL_NAME = 'doce-encanto-global-sync';
-const POLLING_INTERVAL_MS = 8000;
+const POLLING_INTERVAL_MS = 5000;
 
 export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isOnline } = useAuth();
@@ -118,11 +118,13 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     window.addEventListener('focus', handleVisibilityOrFocus);
+    window.addEventListener('pageshow', handleVisibilityOrFocus);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
     window.addEventListener('online', handleOnline);
 
     return () => {
       window.removeEventListener('focus', handleVisibilityOrFocus);
+      window.removeEventListener('pageshow', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       window.removeEventListener('online', handleOnline);
     };

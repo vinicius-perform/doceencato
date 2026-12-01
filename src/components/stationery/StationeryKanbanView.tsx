@@ -65,6 +65,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
   const [demands, setDemands] = useState<PaperworkDemand[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [periodFilter, setPeriodFilter] = useState<'todos' | 'hoje' | 'semana' | 'pendentes' | 'concluidas'>('todos');
   const [responsibleFilter, setResponsibleFilter] = useState<'todos' | 'Lívia' | 'Nathalia' | 'outros'>('todos');
@@ -107,10 +108,16 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
         stationeryService.getDemands(),
         orderService.getOrders({ includeArchived: false }),
       ]);
+      if (demandsRes.error) {
+        setLoadError(demandsRes.error);
+      } else {
+        setLoadError(null);
+      }
       setDemands(demandsRes.data || []);
       setOrders(ordersRes.data || []);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Erro ao carregar dados da papelaria:', err);
+      setLoadError(err?.message || 'Erro de conexão com o banco.');
     } finally {
       setLoading(false);
     }
@@ -574,6 +581,21 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
           </div>
         </div>
       </div>
+
+      {loadError && (
+        <div className="p-4 rounded-2xl bg-rose-faint border border-rose/30 text-rose-dark text-xs flex items-center justify-between">
+          <span>
+            <b>Erro ao sincronizar com o Supabase:</b> {loadError}
+          </span>
+          <button
+            type="button"
+            onClick={() => loadData(false)}
+            className="px-3 py-1 rounded-xl bg-rose text-white font-semibold hover:bg-rose-dark shrink-0 ml-3"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
 
       {/* Main Agenda List */}
       {loading ? (
