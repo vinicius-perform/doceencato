@@ -336,10 +336,13 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     setFormOrderId(demand.order_id || orders[0]?.id || '');
     setFormClient(demand.standalone_client || demand.order?.customer_name || '');
     setFormTheme(demand.standalone_theme || demand.order?.theme || '');
-    setFormDeliveryDate(
-      demand.order?.event_date || (demand as any).event_date || (demand as any).delivery_date || new Date().toISOString().split('T')[0]
-    );
-    setFormDeliveryTime(demand.delivery_to_kitchen_time || '12:00');
+    const rawDate =
+      demand.order?.event_date ||
+      (demand as any).event_date ||
+      (demand as any).delivery_date ||
+      new Date().toISOString().split('T')[0];
+    setFormDeliveryDate(String(rawDate).slice(0, 10));
+    setFormDeliveryTime((demand.delivery_to_kitchen_time || '12:00').slice(0, 5));
     setFormTitle(demand.title);
     setFormElementType((demand.element_type as any) || 'topo_bolo');
     setFormQty(demand.quantity || 1);
@@ -436,6 +439,8 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
 
     setSavingDemand(true);
     const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
+    const normalizedTime = (formDeliveryTime || '12:00').trim().slice(0, 5);
+    const normalizedDate = formDeliveryDate ? formDeliveryDate.slice(0, 10) : '';
 
     const payload: Partial<PaperworkDemand> = {
       title: formTitle.trim(),
@@ -445,7 +450,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
       priority: formPriority,
       notes: formNotes.trim(),
       assigned_to: formResponsible,
-      delivery_to_kitchen_time: formDeliveryTime,
+      delivery_to_kitchen_time: normalizedTime,
       art_urls: formModelPhoto.trim() ? [formModelPhoto.trim()] : [],
       cake_info: {
         model_photo: formModelPhoto.trim(),
@@ -458,9 +463,9 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
       payload.order_id = undefined;
       payload.standalone_client = formClient.trim() || 'Cliente Papelaria';
       payload.standalone_theme = formTheme.trim() || formTitle.trim();
-      (payload as any).event_date = formDeliveryDate;
-      payload.internal_deadline = formDeliveryDate
-        ? `${formDeliveryDate}T${formDeliveryTime || '12:00'}:00`
+      (payload as any).event_date = normalizedDate || undefined;
+      payload.internal_deadline = normalizedDate
+        ? `${normalizedDate}T${normalizedTime}:00`
         : undefined;
     } else {
       payload.order_id = formOrderId;
