@@ -27,11 +27,14 @@ import {
   Edit2,
   Layers,
   FileText,
-  AlertTriangle
+  AlertTriangle,
+  Upload,
+  Image as ImageIcon
 } from 'lucide-react';
 import { PaperworkDemand, PaperworkStatus, PaperworkChecklistItem, UserProfile, Order } from '../../types';
 import { stationeryService } from '../../services/stationeryService';
 import { orderService } from '../../services/orderService';
+import { storageService } from '../../services/storageService';
 import { useSync } from '../../contexts/SyncContext';
 
 interface StationeryKanbanViewProps {
@@ -87,6 +90,10 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
   const [formPriority, setFormPriority] = useState<'baixa' | 'normal' | 'alta' | 'urgente'>('normal');
   const [formNotes, setFormNotes] = useState('');
   const [formModelPhoto, setFormModelPhoto] = useState('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoDragOver, setPhotoDragOver] = useState(false);
+  const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
+  const [showPhotoUrlInput, setShowPhotoUrlInput] = useState(false);
   const [formResponsible, setFormResponsible] = useState('Lívia');
   const [formTasks, setFormTasks] = useState<{ id: string; title: string; done: boolean }[]>([]);
   const [newTaskInput, setNewTaskInput] = useState('');
@@ -307,6 +314,8 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     setFormPriority('normal');
     setFormNotes('');
     setFormModelPhoto('');
+    setPhotoUploadError(null);
+    setShowPhotoUrlInput(false);
     setFormResponsible(currentUser?.role === 'papelaria' ? 'Lívia' : 'Lívia');
     setFormTasks([
       { id: 't1', title: 'Vetorizar arte no Illustrator / Studio', done: false },
@@ -328,7 +337,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     setFormClient(demand.standalone_client || demand.order?.customer_name || '');
     setFormTheme(demand.standalone_theme || demand.order?.theme || '');
     setFormDeliveryDate(
-      demand.order?.event_date || (demand as any).delivery_date || new Date().toISOString().split('T')[0]
+      demand.order?.event_date || (demand as any).event_date || (demand as any).delivery_date || new Date().toISOString().split('T')[0]
     );
     setFormDeliveryTime(demand.delivery_to_kitchen_time || '12:00');
     setFormTitle(demand.title);
@@ -340,10 +349,48 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     setFormModelPhoto(
       demand.cake_info?.model_photo || demand.art_urls?.[0] || ''
     );
+    setPhotoUploadError(null);
+    setShowPhotoUrlInput(false);
     setFormResponsible(demand.assigned_to || 'Lívia');
     setFormTasks(demand.checklist || []);
     setNewTaskInput('');
     setDemandModalOpen(true);
+  };
+
+  // Upload de foto do modelo/arte (galeria, câmera, arquivos ou arrastar e soltar)
+  const handleModelPhotoFile = async (file: File) => {
+    setPhotoUploadError(null);
+    setUploadingPhoto(true);
+    try {
+      const res = await storageService.uploadFile('paperwork-arts', 'modelos', file);
+      if (res.error || !res.url) {
+        setPhotoUploadError(res.error || 'Não foi possível carregar a imagem selecionada.');
+      } else {
+        setFormModelPhoto(res.url);
+      }
+    } catch (err: any) {
+      setPhotoUploadError(err?.message || 'Falha ao enviar a imagem.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleModelPhotoInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      await handleModelPhotoFile(file);
+    }
+    e.target.value = '';
+  };
+
+  const handleModelPhotoDrop = async (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setPhotoDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      await handleModelPhotoFile(file);
+    }
   };
 
   // Delete demand with confirmation
@@ -1159,21 +1206,120 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
                 </div>
               </div>
 
-              {/* Paper Type & Model Photo */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-grafite block mb-1">Tipo de Papel / Materiais:</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Color Plus 180g + Lamicote Dourado"
-                    value={formPaper}
-                    onChange={(e) => setFormPaper(e.target.value)}
-                    className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
-                  />
+              {/* Paper Type */}
+              <div>
+                <label className="font-semibold text-grafite block mb-1">Tipo de Papel / Materiais:</label>
+                <input
+                  type="text"
+                  placeholder="Ex: Color Plus 180g + Lamicote Dourado"
+                  value={formPaper}
+                  onChange={(e) => setFormPaper(e.target.value)}
+                  className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
+                />
+              </div>
+
+              {/* Model Photo Upload (Drag & Drop + Galeria / Arquivos) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="font-semibold text-grafite flex items-center space-x-1.5">
+                    <ImageIcon className="w-3.5 h-3.5 text-rose-dark" />
+                    <span>Foto do Modelo / Arte:</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPhotoUrlInput((prev) => !prev)}
+                    className="text-[11px] font-medium text-grafite-muted hover:text-rose-dark underline"
+                  >
+                    {showPhotoUrlInput ? 'Ocultar campo de link' : 'ou colar link/URL'}
+                  </button>
                 </div>
 
-                <div>
-                  <label className="font-semibold text-grafite block mb-1">URL da Foto do Modelo / Arte:</label>
+                {formModelPhoto ? (
+                  <div className="flex items-center justify-between gap-3 p-3 bg-creme/50 rounded-2xl border border-creme-dark">
+                    <div className="flex items-center space-x-3 min-w-0">
+                      <img
+                        src={formModelPhoto}
+                        alt="Preview do modelo"
+                        className="w-16 h-16 object-cover rounded-xl border border-creme-dark shrink-0 bg-white"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-grafite">Foto do modelo carregada</p>
+                        <p className="text-[11px] text-grafite-muted">
+                          Clique em trocar para enviar outra imagem.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center space-x-1.5 shrink-0">
+                      <label className="cursor-pointer px-3 py-1.5 rounded-xl bg-white hover:bg-creme border border-creme-dark text-xs font-semibold text-grafite transition-all">
+                        <span>{uploadingPhoto ? 'Enviando...' : 'Trocar'}</span>
+                        <input
+                          type="file"
+                          accept="image/*,.pdf"
+                          onChange={handleModelPhotoInputChange}
+                          disabled={uploadingPhoto}
+                          className="hidden"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setFormModelPhoto('')}
+                        className="p-1.5 rounded-xl text-grafite-muted hover:text-red-600 hover:bg-red-50 transition-colors"
+                        title="Remover foto"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setPhotoDragOver(true);
+                    }}
+                    onDragLeave={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setPhotoDragOver(false);
+                    }}
+                    onDrop={handleModelPhotoDrop}
+                    className={`flex flex-col items-center justify-center p-5 rounded-2xl border-2 border-dashed cursor-pointer transition-all text-center ${
+                      photoDragOver
+                        ? 'border-rose-dark bg-rose-faint/60 scale-[0.99]'
+                        : 'border-creme-dark bg-creme/30 hover:bg-creme/60 hover:border-rose'
+                    }`}
+                  >
+                    <div className="w-10 h-10 rounded-full bg-rose/10 text-rose-dark flex items-center justify-center mb-2">
+                      {uploadingPhoto ? (
+                        <div className="w-5 h-5 border-2 border-rose-dark border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <Upload className="w-5 h-5" />
+                      )}
+                    </div>
+                    <p className="text-xs font-bold text-grafite">
+                      {uploadingPhoto
+                        ? 'Enviando foto para o sistema...'
+                        : 'Arraste a foto aqui ou toque para escolher'}
+                    </p>
+                    <p className="text-[11px] text-grafite-muted mt-0.5">
+                      No celular abre sua galeria, câmera ou arquivos • No computador selecione ou arraste (JPG, PNG, WebP)
+                    </p>
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      onChange={handleModelPhotoInputChange}
+                      disabled={uploadingPhoto}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+
+                {photoUploadError && (
+                  <p className="text-[11px] text-red-600 font-medium">{photoUploadError}</p>
+                )}
+
+                {showPhotoUrlInput && (
                   <input
                     type="url"
                     placeholder="https://exemplo.com/foto-modelo.jpg"
@@ -1181,20 +1327,8 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
                     onChange={(e) => setFormModelPhoto(e.target.value)}
                     className="w-full p-2 bg-white border border-creme-dark rounded-xl text-xs focus:ring-1 focus:ring-rose"
                   />
-                </div>
+                )}
               </div>
-
-              {/* Photo Preview if supplied */}
-              {formModelPhoto && (
-                <div className="flex items-center space-x-3 p-2 bg-creme/50 rounded-xl border border-creme-dark">
-                  <img
-                    src={formModelPhoto}
-                    alt="Preview"
-                    className="w-12 h-12 object-cover rounded-lg border border-creme-dark"
-                  />
-                  <span className="text-[11px] text-grafite-muted">Pré-visualização do modelo carregada.</span>
-                </div>
-              )}
 
               {/* Notes */}
               <div>
@@ -1275,7 +1409,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
                   </button>
                   <button
                     type="submit"
-                    disabled={savingDemand}
+                    disabled={savingDemand || uploadingPhoto}
                     className="px-5 py-2 rounded-xl bg-rose-dark hover:bg-rose text-white text-xs font-semibold shadow-soft disabled:opacity-50 flex items-center space-x-1.5"
                   >
                     {savingDemand ? (

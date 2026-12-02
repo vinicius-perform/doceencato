@@ -66,9 +66,10 @@ export const storageService = {
     file: File
   ): Promise<{ path: string | null; url: string | null; error?: string }> {
     try {
-      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml', 'application/pdf'];
-      if (!allowedTypes.includes(file.type)) {
-        return { path: null, url: null, error: 'Formato não suportado. Envie JPG, PNG, WebP ou PDF.' };
+      const isSupportedImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|svg)$/i.test(file.name);
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      if (!isSupportedImage && !isPdf) {
+        return { path: null, url: null, error: 'Formato não suportado. Envie uma imagem ou PDF.' };
       }
 
       const fileToUpload = await this.compressImageIfNeeded(file);
@@ -85,7 +86,7 @@ export const storageService = {
         .from(bucket)
         .upload(filePath, fileToUpload, {
           cacheControl: '3600',
-          upsert: true,
+          upsert: false,
         });
 
       if (error) {
@@ -100,10 +101,10 @@ export const storageService = {
         return { path: data.path, url: publicData.publicUrl };
       }
 
-      // For private buckets, generate a signed URL (valid for 24 hours)
+      // For private buckets, generate a signed URL (valid for 1 year)
       const { data: signedData, error: signError } = await supabase.storage
         .from(bucket)
-        .createSignedUrl(data.path, 86400);
+        .createSignedUrl(data.path, 31536000);
 
       if (signError) {
         const dataUrl = await this.readFileAsDataUrl(fileToUpload);
