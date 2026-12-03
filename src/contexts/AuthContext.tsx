@@ -40,7 +40,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  const fetchProfile = async (userId: string, email?: string) => {
+  const buildFallbackProfile = (userId: string, email?: string, metadata?: Record<string, any>): UserProfile => {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const metaRole = metadata?.role as UserRole | undefined;
+    const isLivia =
+      metaRole === 'papelaria' ||
+      cleanEmail.includes('livia') ||
+      cleanEmail.includes('papelaria');
+    const isNathalia =
+      !isLivia &&
+      (metaRole === 'admin' ||
+        cleanEmail.includes('nathalia') ||
+        cleanEmail.includes('leite') ||
+        cleanEmail.includes('admin') ||
+        cleanEmail.includes('confeitaria'));
+
+    const resolvedRole: UserRole = metaRole || (isLivia ? 'papelaria' : 'admin');
+    const resolvedName =
+      metadata?.full_name ||
+      (isNathalia
+        ? 'Nathalia Leite (Confeiteira & Admin)'
+        : isLivia
+        ? 'Lívia (Papelaria & Topos)'
+        : cleanEmail.split('@')[0] || 'Usuário');
+
+    return {
+      id: userId,
+      email: cleanEmail,
+      full_name: resolvedName,
+      role: resolvedRole,
+      is_active: true,
+    };
+  };
+
+  const fetchProfile = async (userId: string, email?: string, metadata?: Record<string, any>) => {
+    const fallback = buildFallbackProfile(userId, email, metadata);
+    // Garante perfil imediato antes mesmo da resposta do banco para nunca exibir "Convidado"
+    setProfile((prev) => (prev?.id === userId ? prev : fallback));
+
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -53,40 +90,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
-      const cleanEmail = (email || '').toLowerCase();
-      const isNathalia =
-        cleanEmail.includes('nathalia') ||
-        cleanEmail.includes('leite') ||
-        cleanEmail.includes('admin') ||
-        cleanEmail.includes('confeitaria');
-      const isLivia = cleanEmail.includes('livia') || cleanEmail.includes('papelaria');
-
-      const newProfile: UserProfile = {
-        id: userId,
-        email: cleanEmail,
-        full_name: isNathalia
-          ? 'Nathalia Leite (Confeiteira & Admin)'
-          : isLivia
-          ? 'Lívia (Papelaria & Topos)'
-          : cleanEmail.split('@')[0] || 'Usuário',
-        role: isLivia ? 'papelaria' : 'admin',
-        is_active: true,
-      };
-
       const { data: created, error: createError } = await supabase
         .from('profiles')
-        .upsert(newProfile, { onConflict: 'id' })
+        .upsert(fallback, { onConflict: 'id' })
         .select()
         .single();
 
       if (!createError && created) {
         setProfile(created as UserProfile);
       } else {
-        // Fallback local em memória caso o insert em profiles ainda falhe por RLS
-        setProfile(newProfile);
+        setProfile((prev) => prev || fallback);
       }
     } catch (err) {
       console.error('Erro ao buscar perfil do usuário:', err);
+      setProfile((prev) => prev || fallback);
     }
   };
 
@@ -110,23 +127,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Limpa eventuais sessões locais antigas para garantir sessão real do Supabase Auth
     localStorage.removeItem('doce_encanto_active_user');
 
-    // Check active Supabase session
+    let isMounted = true;
+
+    // 1. Check active Supabase session (sem chamar supabase.from dentro do lock de auth)
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!isMounted) return;
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
-        fetchProfile(session.user.id, session.user.email);
+        setProfile((prev) =>
+          prev?.id === session.user.id
+            ? prev
+            : buildFallbackProfile(session.user.id, session.user.email, session.user.user_metadata)
+        );
+      } else {
+        setProfile(null);
       }
       setLoading(false);
     });
 
+    // 2. Listener de mudanças de autenticação (NUNCA fazer await supabase.from aqui para evitar deadlock no Supabase JS v2)
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!isMounted) return;
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
-        fetchProfile(session.user.id, session.user.email);
+        setProfile((prev) =>
+          prev?.id === session.user.id
+            ? prev
+            : buildFallbackProfile(session.user.id, session.user.email, session.user.user_metadata)
+        );
       } else {
         setProfile(null);
       }
@@ -134,9 +166,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => {
+      isMounted = false;
       subscription.unsubscribe();
     };
   }, []);
+
+  // 3. Sincroniza o perfil completo na tabela public.profiles fora do callback/lock de Auth
+  useEffect(() => {
+    if (!isSupabaseConfigured || !user?.id) return;
+    const timer = window.setTimeout(() => {
+      fetchProfile(user.id, user.email, user.user_metadata);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [user?.id]);
 
   const login = async (email: string, password: string) => {
     const cleanEmail = email.trim().toLowerCase();
@@ -170,7 +212,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (data.user) {
           setSession(data.session);
           setUser(data.user);
-          await fetchProfile(data.user.id, data.user.email);
+          setProfile(buildFallbackProfile(data.user.id, data.user.email, data.user.user_metadata));
         }
 
         return { success: true };

@@ -43,7 +43,7 @@ export const Header: React.FC<HeaderProps> = ({
     papelaria: { label: 'Papelaria', color: 'bg-verde text-white' },
   };
 
-  const currentRoleBadge = role ? roleLabels[role] : { label: 'Convidado', color: 'bg-grafite-muted text-white' };
+  const currentRoleBadge = role ? roleLabels[role] : { label: 'Sincronizando...', color: 'bg-grafite-muted text-white' };
 
   return (
     <header className="sticky top-0 z-30 bg-creme-light/95 backdrop-blur-md border-b border-creme-dark px-4 lg:px-8 py-3 transition-all duration-200">

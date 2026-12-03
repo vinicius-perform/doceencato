@@ -157,7 +157,8 @@ export const stationeryService = {
             age,
             theme,
             event_date,
-            reference_images
+            reference_images,
+            status
           )
         `)
         .order('internal_deadline', { ascending: true })

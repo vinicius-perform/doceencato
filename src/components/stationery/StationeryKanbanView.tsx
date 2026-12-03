@@ -70,8 +70,9 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [periodFilter, setPeriodFilter] = useState<'todos' | 'hoje' | 'semana' | 'pendentes' | 'concluidas'>('todos');
+  const [periodFilter, setPeriodFilter] = useState<'todos' | 'hoje' | 'semana' | 'pendentes' | 'concluidas'>('pendentes');
   const [responsibleFilter, setResponsibleFilter] = useState<'todos' | 'Lívia' | 'Nathalia' | 'outros'>('todos');
+  const [sortOrder, setSortOrder] = useState<'oldest' | 'newest' | 'last_updated'>('oldest');
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
 
   // Demand Modal State (Create or Edit)
@@ -181,14 +182,22 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
       }
 
       // 3. Period / Status filter
-      const eventDate = demand.order?.event_date || (demand as any).delivery_date || todayStr;
-      const isConcluded = ['pronto_envio', 'enviado', 'recebido_confeitaria'].includes(demand.status);
+      const eventDate =
+        demand.order?.event_date ||
+        (demand as any).event_date ||
+        (demand as any).delivery_date ||
+        todayStr;
+      const orderStatus = (demand.order as any)?.status;
+      const isConcluded =
+        ['enviado', 'recebido_confeitaria'].includes(demand.status) ||
+        orderStatus === 'entregue' ||
+        orderStatus === 'cancelado';
 
       if (periodFilter === 'hoje') {
-        return eventDate === todayStr;
+        return !isConcluded && eventDate === todayStr;
       }
       if (periodFilter === 'semana') {
-        return eventDate >= todayStr && eventDate <= nextWeekStr;
+        return !isConcluded && eventDate >= todayStr && eventDate <= nextWeekStr;
       }
       if (periodFilter === 'pendentes') {
         return !isConcluded;
@@ -198,13 +207,54 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
       }
 
       return true;
+    }).sort((a, b) => {
+      if (sortOrder === 'last_updated') {
+        const updA = a.updated_at || a.created_at || '';
+        const updB = b.updated_at || b.created_at || '';
+        return updB.localeCompare(updA);
+      }
+
+      const dateA = a.order?.event_date || (a as any).event_date || (a as any).delivery_date || '9999-12-31';
+      const dateB = b.order?.event_date || (b as any).event_date || (b as any).delivery_date || '9999-12-31';
+      const timeA = a.delivery_to_kitchen_time || '12:00';
+      const timeB = b.delivery_to_kitchen_time || '12:00';
+      const createdA = a.created_at || '';
+      const createdB = b.created_at || '';
+
+      if (sortOrder === 'newest') {
+        if (createdA !== createdB) return createdB.localeCompare(createdA);
+        if (dateA !== dateB) return dateB.localeCompare(dateA);
+        return timeB.localeCompare(timeA);
+      }
+
+      // 'oldest': mais antigo ao mais recente
+      if (dateA !== dateB) return dateA.localeCompare(dateB);
+      if (timeA !== timeB) return timeA.localeCompare(timeB);
+      return createdA.localeCompare(createdB);
     });
-  }, [demands, searchTerm, periodFilter, responsibleFilter]);
+  }, [demands, searchTerm, periodFilter, responsibleFilter, sortOrder]);
+
+  const { pendingCount, concludedCount } = useMemo(() => {
+    let pending = 0;
+    let concluded = 0;
+    demands.forEach((d) => {
+      const ordStatus = (d.order as any)?.status;
+      const done =
+        ['enviado', 'recebido_confeitaria'].includes(d.status) ||
+        ordStatus === 'entregue' ||
+        ordStatus === 'cancelado';
+      if (done) concluded++;
+      else pending++;
+    });
+    return { pendingCount: pending, concludedCount: concluded };
+  }, [demands]);
 
   // Status Change Handler
   const handleStatusChange = async (demandId: string, newStatus: PaperworkStatus) => {
     setDemands((prev) =>
-      prev.map((d) => (d.id === demandId ? { ...d, status: newStatus } : d))
+      prev.map((d) =>
+        d.id === demandId ? { ...d, status: newStatus, updated_at: new Date().toISOString() } : d
+      )
     );
     const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
     await stationeryService.updateStatus(demandId, newStatus, userProfile);
@@ -221,7 +271,9 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     );
 
     setDemands((prev) =>
-      prev.map((d) => (d.id === demandId ? { ...d, checklist: updatedChecklist } : d))
+      prev.map((d) =>
+        d.id === demandId ? { ...d, checklist: updatedChecklist, updated_at: new Date().toISOString() } : d
+      )
     );
 
     const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
@@ -246,7 +298,9 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     const updatedChecklist = [...(demand.checklist || []), newTask];
 
     setDemands((prev) =>
-      prev.map((d) => (d.id === demandId ? { ...d, checklist: updatedChecklist } : d))
+      prev.map((d) =>
+        d.id === demandId ? { ...d, checklist: updatedChecklist, updated_at: new Date().toISOString() } : d
+      )
     );
 
     setInlineNewTask((prev) => ({ ...prev, [demandId]: '' }));
@@ -264,7 +318,9 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     const updatedChecklist = demand.checklist.filter((t) => t.id !== taskId);
 
     setDemands((prev) =>
-      prev.map((d) => (d.id === demandId ? { ...d, checklist: updatedChecklist } : d))
+      prev.map((d) =>
+        d.id === demandId ? { ...d, checklist: updatedChecklist, updated_at: new Date().toISOString() } : d
+      )
     );
 
     const userProfile = currentUser ? { id: currentUser.id, name: currentUser.full_name } : undefined;
@@ -288,7 +344,9 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
     );
 
     setDemands((prev) =>
-      prev.map((d) => (d.id === demandId ? { ...d, checklist: updatedChecklist } : d))
+      prev.map((d) =>
+        d.id === demandId ? { ...d, checklist: updatedChecklist, updated_at: new Date().toISOString() } : d
+      )
     );
 
     setEditingTask(null);
@@ -544,14 +602,14 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
         {/* Quick Period Filters */}
         <div className="flex flex-wrap items-center gap-1.5">
           <button
-            onClick={() => setPeriodFilter('todos')}
+            onClick={() => setPeriodFilter('pendentes')}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-              periodFilter === 'todos'
-                ? 'bg-grafite text-white shadow-soft'
+              periodFilter === 'pendentes'
+                ? 'bg-amber-600 text-white shadow-soft'
                 : 'bg-creme/60 text-grafite-muted hover:bg-creme hover:text-grafite'
             }`}
           >
-            Todas ({demands.length})
+            Pendentes ({pendingCount})
           </button>
           <button
             onClick={() => setPeriodFilter('hoje')}
@@ -574,16 +632,6 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
             Esta Semana
           </button>
           <button
-            onClick={() => setPeriodFilter('pendentes')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-              periodFilter === 'pendentes'
-                ? 'bg-amber-600 text-white shadow-soft'
-                : 'bg-creme/60 text-grafite-muted hover:bg-creme hover:text-grafite'
-            }`}
-          >
-            Pendentes
-          </button>
-          <button
             onClick={() => setPeriodFilter('concluidas')}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
               periodFilter === 'concluidas'
@@ -591,12 +639,36 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
                 : 'bg-creme/60 text-grafite-muted hover:bg-creme hover:text-grafite'
             }`}
           >
-            Concluídas
+            Concluídas ({concludedCount})
+          </button>
+          <button
+            onClick={() => setPeriodFilter('todos')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+              periodFilter === 'todos'
+                ? 'bg-grafite text-white shadow-soft'
+                : 'bg-creme/60 text-grafite-muted hover:bg-creme hover:text-grafite'
+            }`}
+          >
+            Todas ({demands.length})
           </button>
         </div>
 
-        {/* Responsible Filter & Search */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+        {/* Responsible, Sort Order & Search */}
+        <div className="flex flex-col sm:flex-row sm:items-center flex-wrap gap-2">
+          {/* Sort Order selector */}
+          <div className="flex items-center space-x-1 bg-creme/50 p-1 rounded-xl border border-creme-dark">
+            <span className="text-[11px] text-grafite-muted px-2 font-medium">Ordem:</span>
+            <select
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as 'oldest' | 'newest' | 'last_updated')}
+              className="bg-white border-0 text-xs font-medium text-grafite rounded-lg px-2 py-1 focus:ring-1 focus:ring-rose"
+            >
+              <option value="oldest">Mais antigo → Mais recente</option>
+              <option value="last_updated">Último editado</option>
+              <option value="newest">Mais recente → Mais antigo</option>
+            </select>
+          </div>
+
           {/* Responsible selector */}
           <div className="flex items-center space-x-1 bg-creme/50 p-1 rounded-xl border border-creme-dark">
             <span className="text-[11px] text-grafite-muted px-2 font-medium">Resp:</span>
@@ -613,7 +685,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
           </div>
 
           {/* Search Input */}
-          <div className="relative min-w-[220px]">
+          <div className="relative min-w-[200px]">
             <Search className="w-4 h-4 text-grafite-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"

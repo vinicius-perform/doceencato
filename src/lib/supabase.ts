@@ -43,6 +43,27 @@ export function saveCustomSupabaseCredentials(url: string, anonKey: string) {
 
 const { url, anonKey, isConfigured } = getSupabaseCredentials();
 
+// Trava em memória por processo para evitar deadlock/timeout do NavigatorLock no Safari/iOS Privado
+const inMemoryLocks = new Map<string, Promise<unknown>>();
+async function safeAuthLock<R>(name: string, _acquireTimeout: number, fn: () => Promise<R>): Promise<R> {
+  const prev = inMemoryLocks.get(name) || Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => current);
+  inMemoryLocks.set(name, chained);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (inMemoryLocks.get(name) === chained) {
+      inMemoryLocks.delete(name);
+    }
+  }
+}
+
 // Dummy fallback client to prevent runtime crash if not yet configured, but marks isConfigured
 export const supabase: SupabaseClient = createClient(
   isConfigured ? url : 'https://placeholder-doce-encanto.supabase.co',
@@ -52,6 +73,7 @@ export const supabase: SupabaseClient = createClient(
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
+      lock: safeAuthLock,
     },
     realtime: {
       params: {

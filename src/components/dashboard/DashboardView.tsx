@@ -95,7 +95,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
   });
 
-  // Paperwork demands waiting reception
+  // Paperwork demands active vs waiting reception
+  const activeDemandsCount = demands.filter(
+    (d) =>
+      !['enviado', 'recebido_confeitaria'].includes(d.status) &&
+      !['entregue', 'cancelado'].includes((d.order as any)?.status || '')
+  ).length;
   const materialsWaitingReception = demands.filter(
     (d) => d.status === 'enviado' || d.status === 'pronto_envio'
   ).length;
@@ -206,7 +211,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="font-bold">Demandas Papelaria</span>
               <Palette className="w-4 h-4" />
             </div>
-            <p className="font-serif text-3xl font-bold text-grafite">{demands.length}</p>
+            <p className="font-serif text-3xl font-bold text-grafite">{activeDemandsCount}</p>
             <span className="text-[10px] text-verde font-semibold">
               {materialsWaitingReception} prontas para recebimento
             </span>
@@ -341,7 +346,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between py-1">
                   <span className="text-grafite-muted">Demandas Ativas:</span>
-                  <span className="font-bold text-grafite">{demands.length} itens</span>
+                  <span className="font-bold text-grafite">{activeDemandsCount} itens</span>
                 </div>
                 <div className="flex justify-between py-1">
                   <span className="text-grafite-muted">Prontas p/ Envio:</span>

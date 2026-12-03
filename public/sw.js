@@ -1,4 +1,4 @@
-const CACHE_NAME = 'doce-encanto-static-v3';
+const CACHE_NAME = 'doce-encanto-static-v4';
 const STATIC_ASSETS = [
   '/manifest.webmanifest',
   '/favicon.svg',
