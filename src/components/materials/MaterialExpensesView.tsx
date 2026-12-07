@@ -20,6 +20,7 @@ import {
 import { MaterialExpense, UserProfile } from '../../types';
 import { materialExpenseService } from '../../services/materialExpenseService';
 import { useSync } from '../../contexts/SyncContext';
+import { StationeryMaterialsPanel } from '../stationery/StationeryMaterialsPanel';
 
 interface MaterialExpensesViewProps {
   currentUser: UserProfile | null;
@@ -255,14 +256,16 @@ export const MaterialExpensesView: React.FC<MaterialExpensesViewProps> = ({
           </p>
         </div>
 
-        {/* Action Button: + Registrar Gasto */}
-        <button
-          onClick={handleOpenCreateModal}
-          className="flex items-center space-x-2 px-5 py-2.5 rounded-2xl bg-rose-dark hover:bg-rose text-white text-xs font-semibold shadow-soft hover:shadow transition-all shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>+ Registrar Material Gasto</span>
-        </button>
+        {/* Action Button: + Registrar Gasto (para Confeitaria / Geral) */}
+        {activeSector !== 'papelaria' && (
+          <button
+            onClick={handleOpenCreateModal}
+            className="flex items-center space-x-2 px-5 py-2.5 rounded-2xl bg-rose-dark hover:bg-rose text-white text-xs font-semibold shadow-soft hover:shadow transition-all shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>+ Registrar Material Gasto</span>
+          </button>
+        )}
       </div>
 
       {/* Sector Navigation Tabs (Confeitaria vs Papelaria) */}
@@ -311,6 +314,10 @@ export const MaterialExpensesView: React.FC<MaterialExpensesViewProps> = ({
         )}
       </div>
 
+      {activeSector === 'papelaria' ? (
+        <StationeryMaterialsPanel currentUser={currentUser} defaultSubTab="estoque" />
+      ) : (
+        <>
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Current Month */}
@@ -561,6 +568,8 @@ export const MaterialExpensesView: React.FC<MaterialExpensesViewProps> = ({
             </table>
           </div>
         </div>
+      )}
+        </>
       )}
 
       {/* Modal: Novo / Editar Gasto */}

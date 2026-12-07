@@ -789,7 +789,49 @@ CREATE POLICY "Material expenses deletable by authorized role"
         (public.get_current_role() = 'papelaria' AND sector = 'papelaria')
     );
 
--- 24. SCHEMA & TABLE GRANTS FOR SUPABASE ROLES
+-- 24. STATIONERY MATERIALS CATALOG & INVENTORY
+CREATE TABLE IF NOT EXISTS public.stationery_materials (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Papéis',
+    unit TEXT NOT NULL DEFAULT 'un',
+    stock_quantity NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    min_quantity NUMERIC(10, 2) NOT NULL DEFAULT 1.00,
+    reorder_quantity NUMERIC(10, 2) NOT NULL DEFAULT 1.00,
+    purchased_quantity NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    last_unit_price NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    total_spent NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    last_purchase_date DATE,
+    notes TEXT,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT TIMEZONE('America/Fortaleza', NOW()),
+    updated_at TIMESTAMPTZ DEFAULT TIMEZONE('America/Fortaleza', NOW())
+);
+CREATE INDEX IF NOT EXISTS idx_stationery_materials_name ON public.stationery_materials(name);
+ALTER TABLE public.stationery_materials ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Stationery materials viewable by authorized role"
+    ON public.stationery_materials FOR SELECT
+    TO authenticated
+    USING (public.get_current_role() IN ('admin', 'papelaria'));
+
+CREATE POLICY "Stationery materials insertable by authorized role"
+    ON public.stationery_materials FOR INSERT
+    TO authenticated
+    WITH CHECK (public.get_current_role() IN ('admin', 'papelaria'));
+
+CREATE POLICY "Stationery materials updatable by authorized role"
+    ON public.stationery_materials FOR UPDATE
+    TO authenticated
+    USING (public.get_current_role() IN ('admin', 'papelaria'))
+    WITH CHECK (public.get_current_role() IN ('admin', 'papelaria'));
+
+CREATE POLICY "Stationery materials deletable by authorized role"
+    ON public.stationery_materials FOR DELETE
+    TO authenticated
+    USING (public.get_current_role() IN ('admin', 'papelaria'));
+
+-- 25. SCHEMA & TABLE GRANTS FOR SUPABASE ROLES
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;

@@ -36,6 +36,7 @@ import { stationeryService } from '../../services/stationeryService';
 import { orderService } from '../../services/orderService';
 import { storageService } from '../../services/storageService';
 import { useSync } from '../../contexts/SyncContext';
+import { StationeryMaterialsPanel } from './StationeryMaterialsPanel';
 
 interface StationeryKanbanViewProps {
   onOpenOrder: (orderId: string) => void;
@@ -65,6 +66,7 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
   currentUser,
 }) => {
   const { syncTick, triggerSync } = useSync();
+  const [activeSection, setActiveSection] = useState<'demandas' | 'materiais'>('demandas');
   const [demands, setDemands] = useState<PaperworkDemand[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -586,17 +588,52 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
         </div>
 
         {/* Big Action Button: + Nova Demanda */}
-        <div className="flex items-center space-x-3">
-          <button
-            onClick={handleOpenCreateModal}
-            className="flex items-center space-x-2 px-5 py-2.5 rounded-2xl bg-rose-dark hover:bg-rose text-white text-xs font-semibold shadow-soft hover:shadow transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            <span>+ Nova Demanda (Avulsa ou Pedido)</span>
-          </button>
-        </div>
+        {activeSection === 'demandas' && (
+          <div className="flex items-center space-x-3">
+            <button
+              onClick={handleOpenCreateModal}
+              className="flex items-center space-x-2 px-5 py-2.5 rounded-2xl bg-rose-dark hover:bg-rose text-white text-xs font-semibold shadow-soft hover:shadow transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>+ Nova Demanda (Avulsa ou Pedido)</span>
+            </button>
+          </div>
+        )}
       </div>
 
+      {/* Section Switcher inside Papelaria */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-creme-dark pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveSection('demandas')}
+          className={`flex items-center space-x-2 px-4 py-2 rounded-2xl text-xs font-semibold transition-all ${
+            activeSection === 'demandas'
+              ? 'bg-rose-dark text-white shadow-soft'
+              : 'bg-white text-grafite-muted border border-creme-dark hover:bg-creme hover:text-grafite'
+          }`}
+        >
+          <Palette className="w-4 h-4" />
+          <span>Demandas & Produção</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('materiais')}
+          className={`flex items-center space-x-2 px-4 py-2 rounded-2xl text-xs font-semibold transition-all ${
+            activeSection === 'materiais'
+              ? 'bg-rose-dark text-white shadow-soft'
+              : 'bg-white text-grafite-muted border border-creme-dark hover:bg-creme hover:text-grafite'
+          }`}
+        >
+          <Package className="w-4 h-4" />
+          <span>Catálogo, Estoque & Reposição</span>
+        </button>
+      </div>
+
+      {activeSection === 'materiais' ? (
+        <StationeryMaterialsPanel currentUser={currentUser} defaultSubTab="estoque" />
+      ) : (
+        <>
       {/* Filter and Search Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-creme-dark shadow-soft">
         {/* Quick Period Filters */}
@@ -1089,6 +1126,8 @@ export const StationeryKanbanView: React.FC<StationeryKanbanViewProps> = ({
             );
           })}
         </div>
+      )}
+        </>
       )}
 
       {/* Modal: Nova Demanda / Editar Demanda */}

@@ -348,6 +348,24 @@ export interface MaterialExpense {
   updated_at?: string;
 }
 
+export interface StationeryMaterial {
+  id: string;
+  name: string;
+  category: string;
+  unit: string;
+  stock_quantity: number;
+  min_quantity: number;
+  reorder_quantity: number;
+  purchased_quantity: number;
+  last_unit_price: number;
+  total_spent: number;
+  last_purchase_date?: string;
+  notes?: string;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface ActivityLog {
   id: string;
   order_id?: string;
